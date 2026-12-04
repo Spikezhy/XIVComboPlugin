@@ -1,107 +1,127 @@
-using Dalamud.Game.ClientState.JobGauge.Types;
+﻿using Dalamud.Game.ClientState.JobGauge.Types;
 
 namespace XIVCombo.Combos;
 
+// ============================================================================
+// 【职业数据区】RPR（钐镰客）
+// 下面 const 赋值都是游戏内固定编号，供连招逻辑引用，不是业务变量：
+//   · JobID / ClassID —— 职业编号，插件用它判断「当前是不是这个职业」
+//   · 技能常量 (uint)  —— ActionID：技能在游戏里的唯一 ID（替换图标/判定连招用）
+//   · Buffs           —— 自身状态效果 ID（HasEffect(...) 判断用）
+//   · Debuffs         —— 目标身上的状态 ID（目标是否有 DoT 等）
+//   · Levels          —— 该技能解锁等级（等级不够时不能替换成高级技能）
+// 文件下半部分的 class : CustomCombo 才是真正的连招状态机。
+// ============================================================================
 internal static class RPR
 {
+    /// <summary>职业 ID（用于职业匹配门禁）</summary>
     public const byte JobID = 39;
 
+    /// <summary>技能 ActionID：热键上放的技能在游戏数据库中的编号</summary>
     public const uint
         // Single Target
-        Slice = 24373,
-        WaxingSlice = 24374,
-        InfernalSlice = 24375,
+        Slice = 24373, // 切裂
+        WaxingSlice = 24374, // 蜡切
+        InfernalSlice = 24375, // 地狱斩
         // AoE
-        SpinningScythe = 24376,
-        NightmareScythe = 24377,
+        SpinningScythe = 24376, // 旋镰
+        NightmareScythe = 24377, // 噩梦镰
         // Soul Reaver
-        Gibbet = 24382,
-        Gallows = 24383,
-        Guillotine = 24384,
-        BloodStalk = 24389,
-        UnveiledGibbet = 24390,
-        UnveiledGallows = 24391,
-        GrimSwathe = 24392,
-        Gluttony = 24393,
+        Gibbet = 24382, // 断头台
+        Gallows = 24383, // 绞刑架
+        Guillotine = 24384, // 断头台
+        BloodStalk = 24389, // 血茎
+        UnveiledGibbet = 24390, // 揭示断头台
+        UnveiledGallows = 24391, // 揭示绞刑架
+        GrimSwathe = 24392, // 阴森横扫
+        Gluttony = 24393, // 暴食
         // Generators
-        SoulSlice = 24380,
-        SoulScythe = 24381,
+        SoulSlice = 24380, // 魂切
+        SoulScythe = 24381, // 魂镰
         // Sacrifice
-        ArcaneCircle = 24405,
-        PlentifulHarvest = 24385,
+        ArcaneCircle = 24405, // 秘环
+        PlentifulHarvest = 24385, // 丰收
         // Shroud
-        Enshroud = 24394,
-        Communio = 24398,
-        VoidReaping = 24395,
-        CrossReaping = 24396,
-        GrimReaping = 24397,
-        LemuresSlice = 24399,
-        LemuresScythe = 24400,
-        Sacrificium = 36969,
-        Perfectio = 36973,
+        Enshroud = 24394, // 附体
+        Communio = 24398, // 共融
+        VoidReaping = 24395, // 虚收割
+        CrossReaping = 24396, // 横收割
+        GrimReaping = 24397, // 阴森收割
+        LemuresSlice = 24399, // 夜叉切
+        LemuresScythe = 24400, // 夜叉镰
+        Sacrificium = 36969, // 牺牲
+        Perfectio = 36973, // 完满
         // Misc
-        ShadowOfDeath = 24378,
-        Harpe = 24386,
-        Soulsow = 24387,
-        HarvestMoon = 24388,
-        HellsIngress = 24401,
-        HellsEgress = 24402,
-        Regress = 24403;
+        ShadowOfDeath = 24378, // 死影
+        Harpe = 24386, // 镰
+        Soulsow = 24387, // 灵魂播种
+        HarvestMoon = 24388, // 收获月
+        HellsIngress = 24401, // 地狱入口
+        HellsEgress = 24402, // 地狱出口
+        Regress = 24403; // 回归
 
+    /// <summary>自身 Buff 状态 ID：连招里判断「身上有没有这个 buff」</summary>
     public static class Buffs
     {
         public const ushort
-            EnhancedHarpe = 2845,
-            SoulReaver = 2587,
-            Executioner = 3858,
-            EnhancedGibbet = 2588,
-            EnhancedGallows = 2589,
-            EnhancedVoidReaping = 2590,
-            EnhancedCrossReaping = 2591,
-            ImmortalSacrifice = 2592,
-            Enshrouded = 2593,
-            Soulsow = 2594,
-            Threshold = 2595,
-            Oblatio = 3857,          // Sacrificium ready to use
-            PerfectioOcculta = 3859, // Turns into Perfectio Parata when Communio is used
-            PerfectioParata = 3860;  // Perfectio ready to use
+            EnhancedHarpe = 2845, // 强化镰
+            SoulReaver = 2587, // 噬魂者
+            Executioner = 3858, // 处刑者
+            EnhancedGibbet = 2588, // 强化断头台
+            EnhancedGallows = 2589, // 强化绞刑架
+            EnhancedVoidReaping = 2590, // 强化虚收割
+            EnhancedCrossReaping = 2591, // 强化横收割
+            ImmortalSacrifice = 2592, // 不朽牺牲
+            Enshrouded = 2593, // 附体中
+            Soulsow = 2594, // 灵魂播种
+            Threshold = 2595, // 门槛
+            Oblatio = 3857, // 奉献
+            PerfectioOcculta = 3859, // 隐秘完满
+            PerfectioParata = 3860; // 预备完满
     }
 
+    /// <summary>目标 Debuff 状态 ID：判断目标身上是否有流血/易伤等</summary>
     public static class Debuffs
     {
         public const ushort
-            Placeholder = 0;
+            Placeholder = 0; // 占位符
     }
 
+    /// <summary>解锁等级表：等级不够时不升级替换，避免低级号拿到高级技能</summary>
     public static class Levels
     {
         public const byte
-            WaxingSlice = 5,
-            HellsIngress = 20,
-            HellsEgress = 20,
-            SpinningScythe = 25,
-            InfernalSlice = 30,
-            NightmareScythe = 45,
-            BloodStalk = 50,
-            GrimSwathe = 55,
-            SoulSlice = 60,
-            SoulScythe = 65,
-            SoulReaver = 70,
-            Regress = 74,
-            Gluttony = 76,
-            Enshroud = 80,
-            Soulsow = 82,
-            HarvestMoon = 82,
-            EnhancedShroud = 86,
-            LemuresScythe = 86,
-            PlentifulHarvest = 88,
-            Communio = 90,
-            Sacrificium = 92,
-            Executioner = 96,
-            Perfectio = 100;
+            WaxingSlice = 5, // 蜡切
+            HellsIngress = 20, // 地狱入口
+            HellsEgress = 20, // 地狱出口
+            SpinningScythe = 25, // 旋镰
+            InfernalSlice = 30, // 地狱斩
+            NightmareScythe = 45, // 噩梦镰
+            BloodStalk = 50, // 血茎
+            GrimSwathe = 55, // 阴森横扫
+            SoulSlice = 60, // 魂切
+            SoulScythe = 65, // 魂镰
+            SoulReaver = 70, // 噬魂者
+            Regress = 74, // 回归
+            Gluttony = 76, // 暴食
+            Enshroud = 80, // 附体
+            Soulsow = 82, // 灵魂播种
+            HarvestMoon = 82, // 收获月
+            EnhancedShroud = 86, // 强化附体
+            LemuresScythe = 86, // 夜叉镰
+            PlentifulHarvest = 88, // 丰收
+            Communio = 90, // 共融
+            Sacrificium = 92, // 牺牲
+            Executioner = 96, // 处刑者
+            Perfectio = 100; // 完满
     }
 }
 
+// ============================================================================
+// 【连招逻辑区】下面每个 class 对应配置里的一条开关（Preset）
+// Invoke：热键被查询时调用，按 上一击/连招计时/等级/Buff 决定返回哪个 ActionID
+// 返回原 actionID = 不替换；返回新 ID = 图标和实际释放都变成那个技能
+// ============================================================================
 internal class ReaperSlice : CustomCombo
 {
     protected internal override CustomComboPreset Preset { get; } = CustomComboPreset.ReaperSliceCombo;
