@@ -1,126 +1,146 @@
-using System.Collections;
+﻿using System.Collections;
 using Dalamud.Game.ClientState.JobGauge.Enums;
 using Dalamud.Game.ClientState.JobGauge.Types;
 
 namespace XIVCombo.Combos;
 
+// ============================================================================
+// 【职业数据区】VPR（蝰蛇剑士）
+// 下面 const 赋值都是游戏内固定编号，供连招逻辑引用，不是业务变量：
+//   · JobID / ClassID —— 职业编号，插件用它判断「当前是不是这个职业」
+//   · 技能常量 (uint)  —— ActionID：技能在游戏里的唯一 ID（替换图标/判定连招用）
+//   · Buffs           —— 自身状态效果 ID（HasEffect(...) 判断用）
+//   · Debuffs         —— 目标身上的状态 ID（目标是否有 DoT 等）
+//   · Levels          —— 该技能解锁等级（等级不够时不能替换成高级技能）
+// 文件下半部分的 class : CustomCombo 才是真正的连招状态机。
+// ============================================================================
 internal static class VPR
 {
+    /// <summary>职业 ID（用于职业匹配门禁）</summary>
     public const byte JobID = 41;
 
+    /// <summary>技能 ActionID：热键上放的技能在游戏数据库中的编号</summary>
     public const uint
-        SteelFangs = 34606,
-        ReavingFangs = 34607,
-        HuntersSting = 34608,
-        SwiftskinsSting = 34609,
-        FlankstingStrike = 34610,
-        FlanksbaneFang = 34611,
-        HindstingStrike = 34612,
-        HindsbaneFang = 34613,
+        SteelFangs = 34606, // 钢牙
+        ReavingFangs = 34607, // 夺牙
+        HuntersSting = 34608, // 猎人刺
+        SwiftskinsSting = 34609, // 迅皮刺
+        FlankstingStrike = 34610, // 侧面刺击
+        FlanksbaneFang = 34611, // 侧面破牙
+        HindstingStrike = 34612, // 后刺击
+        HindsbaneFang = 34613, // 后破牙
 
-        SteelMaw = 34614,
-        ReavingMaw = 34615,
-        HuntersBite = 34616,
-        SwiftskinsBite = 34617,
-        JaggedMaw = 34618,
-        BloodiedMaw = 34619,
+        SteelMaw = 34614, // 钢口
+        ReavingMaw = 34615, // 夺口
+        HuntersBite = 34616, // 猎人咬
+        SwiftskinsBite = 34617, // 迅皮咬
+        JaggedMaw = 34618, // 锯齿口
+        BloodiedMaw = 34619, // 血口
 
-        Vicewinder = 34620,
-        HuntersCoil = 34621,
-        SwiftskinsCoil = 34622,
-        VicePit = 34623,
-        HuntersDen = 34624,
-        SwiftskinsDen = 34625,
+        Vicewinder = 34620, // 恶缠
+        HuntersCoil = 34621, // 猎人盘
+        SwiftskinsCoil = 34622, // 迅皮盘
+        VicePit = 34623, // 恶之渊
+        HuntersDen = 34624, // 猎人巢
+        SwiftskinsDen = 34625, // 迅皮巢
 
-        SerpentsTail = 35920,
-        DeathRattle = 34634,
-        LastLash = 34635,
-        Twinfang = 35921,
-        Twinblood = 35922,
-        TwinfangBite = 34636,
-        TwinfangThresh = 34638,
-        TwinbloodBite = 34637,
-        TwinbloodThresh = 34639,
+        SerpentsTail = 35920, // 蛇尾
+        DeathRattle = 34634, // 死亡响尾
+        LastLash = 34635, // 最后一击
+        Twinfang = 35921, // 双牙
+        Twinblood = 35922, // 双血
+        TwinfangBite = 34636, // 双牙咬
+        TwinfangThresh = 34638, // 双牙踩
+        TwinbloodBite = 34637, // 双血咬
+        TwinbloodThresh = 34639, // 双血踩
 
-        UncoiledFury = 34633,
-        UncoiledTwinfang = 34644,
-        UncoiledTwinblood = 34645,
+        UncoiledFury = 34633, // 解缠狂怒
+        UncoiledTwinfang = 34644, // 解缠双牙
+        UncoiledTwinblood = 34645, // 解缠双血
 
-        SerpentsIre = 34647,
-        Reawaken = 34626,
-        FirstGeneration = 34627,
-        SecondGeneration = 34628,
-        ThirdGeneration = 34629,
-        FourthGeneration = 34630,
-        Ouroboros = 34631,
-        FirstLegacy = 34640,
-        SecondLegacy = 34641,
-        ThirdLegacy = 34642,
-        FourthLegacy = 34643,
+        SerpentsIre = 34647, // 蛇怒
+        Reawaken = 34626, // 再醒
+        FirstGeneration = 34627, // 第一世代
+        SecondGeneration = 34628, // 第二世代
+        ThirdGeneration = 34629, // 第三世代
+        FourthGeneration = 34630, // 第四世代
+        Ouroboros = 34631, // 衔尾蛇
+        FirstLegacy = 34640, // 第一遗产
+        SecondLegacy = 34641, // 第二遗产
+        ThirdLegacy = 34642, // 第三遗产
+        FourthLegacy = 34643, // 第四遗产
 
-        WrithingSnap = 34632,
-        Slither = 34646;
+        WrithingSnap = 34632, // 扭咬
+        Slither = 34646; // 滑行
 
+    /// <summary>自身 Buff 状态 ID：连招里判断「身上有没有这个 buff」</summary>
     public static class Buffs
     {
         public const ushort
-            FlankstungVenom = 3645,
-            FlanksbaneVenom = 3646,
-            HindstungVenom = 3647,
-            HindsbaneVenom = 3648,
-            GrimhuntersVenom = 3649,
-            GrimskinsVenom = 3650,
-            HuntersVenom = 3657,
-            SwiftskinsVenom = 3658,
-            FellhuntersVenom = 3659,
-            FellskinsVenom = 3660,
-            PoisedForTwinfang = 3665,
-            PoisedForTwinblood = 3666,
-            HuntersInstinct = 3668, // Double check, might also be 4120
-            Swiftscaled = 3669,     // Might also be 4121
-            Reawakened = 3670,
-            ReadyToReawaken = 3671,
-            HonedSteel = 3672,
-            HonedReavers = 3772;
+            FlankstungVenom = 3645, // 侧刺毒
+            FlanksbaneVenom = 3646, // 侧破毒
+            HindstungVenom = 3647, // 后刺毒
+            HindsbaneVenom = 3648, // 后破毒
+            GrimhuntersVenom = 3649, // 阴森猎人毒
+            GrimskinsVenom = 3650, // 阴森皮毒
+            HuntersVenom = 3657, // 猎人毒
+            SwiftskinsVenom = 3658, // 迅皮毒
+            FellhuntersVenom = 3659, // 凶猎人毒
+            FellskinsVenom = 3660, // 凶皮毒
+            PoisedForTwinfang = 3665, // 准备双牙
+            PoisedForTwinblood = 3666, // 准备双血
+            HuntersInstinct = 3668, // 猎人本能
+            Swiftscaled = 3669, // 迅鳞
+            Reawakened = 3670, // 再醒中
+            ReadyToReawaken = 3671, // 准备再醒
+            HonedSteel = 3672, // 磨钢
+            HonedReavers = 3772; // 磨夺
     }
 
+    /// <summary>目标 Debuff 状态 ID：判断目标身上是否有流血/易伤等</summary>
     public static class Debuffs
     {
         public const ushort
-            Placeholder = 0;
+            Placeholder = 0; // 占位符
     }
 
+    /// <summary>解锁等级表：等级不够时不升级替换，避免低级号拿到高级技能</summary>
     public static class Levels
     {
         public const byte
-            SteelFangs = 1,
-            HuntersSting = 5,
-            ReavingFangs = 10,
-            WrithingSnap = 15,
-            SwiftskinsSting = 20,
-            SteelMaw = 25,
-            Single3rdCombo = 30, // Includes Flanksting, Flanksbane, Hindsting, and Hindsbane
-            ReavingMaw = 35,
-            Slither = 40,
-            HuntersBite = 40,
-            SwiftskinsBite = 45,
-            AoE3rdCombo = 50,    // Jagged Maw and Bloodied Maw
-            DeathRattle = 55,
-            LastLash = 60,
-            Vicewinder = 65,     // Also includes Hunter's Coil and Swiftskin's Coil
-            VicePit = 70,        // Also includes Hunter's Den and Swiftskin's Den
-            TwinsSingle = 75,    // Twinfang Bite and Twinblood Bite
-            TwinsAoE = 80,       // Twinfang Thresh and Twinblood Thresh
-            UncoiledFury = 82,
-            SerpentsIre = 86,
-            EnhancedRattle = 88, // Third stack of Rattling Coil can be accumulated
-            Reawaken = 90,       // Also includes First Generation through Fourth Generation
-            UncoiledTwins = 92,  // Uncoiled Twinfang and Uncoiled Twinblood
-            Ouroboros = 96,      // Also includes a 5th Anguine Tribute stack from Reawaken
-            Legacies = 100;      // First through Fourth Legacy
+            SteelFangs = 1, // 钢牙
+            HuntersSting = 5, // 猎人刺
+            ReavingFangs = 10, // 夺牙
+            WrithingSnap = 15, // 扭咬
+            SwiftskinsSting = 20, // 迅皮刺
+            SteelMaw = 25, // 钢口
+            Single3rdCombo = 30, // 单体第三连击
+            ReavingMaw = 35, // 夺口
+            Slither = 40, // 滑行
+            HuntersBite = 40, // 猎人咬
+            SwiftskinsBite = 45, // 迅皮咬
+            AoE3rdCombo = 50, // 范围第三连击
+            DeathRattle = 55, // 死亡响尾
+            LastLash = 60, // 最后一击
+            Vicewinder = 65, // 恶缠
+            VicePit = 70, // 恶之渊
+            TwinsSingle = 75, // 双体单体
+            TwinsAoE = 80, // 双体范围
+            UncoiledFury = 82, // 解缠狂怒
+            SerpentsIre = 86, // 蛇怒
+            EnhancedRattle = 88, // 强化响尾
+            Reawaken = 90, // 再醒
+            UncoiledTwins = 92, // 解缠双子
+            Ouroboros = 96, // 衔尾蛇
+            Legacies = 100; // 遗产
     }
 }
 
+// ============================================================================
+// 【连招逻辑区】下面每个 class 对应配置里的一条开关（Preset）
+// Invoke：热键被查询时调用，按 上一击/连招计时/等级/Buff 决定返回哪个 ActionID
+// 返回原 actionID = 不替换；返回新 ID = 图标和实际释放都变成那个技能
+// ============================================================================
 internal class ViperFangs : CustomCombo
 {
     protected internal override CustomComboPreset Preset { get; } = CustomComboPreset.VprAny;

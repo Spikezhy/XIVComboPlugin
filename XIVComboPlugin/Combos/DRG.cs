@@ -1,102 +1,122 @@
-using Dalamud.Game.ClientState.JobGauge.Types;
-using Lumina.Data.Parsing.Layer;
+﻿using Dalamud.Game.ClientState.JobGauge.Types;
 
 namespace XIVCombo.Combos;
 
+// ============================================================================
+// 【职业数据区】DRG（龙骑士）
+// 下面 const 赋值都是游戏内固定编号，供连招逻辑引用，不是业务变量：
+//   · JobID / ClassID —— 职业编号，插件用它判断「当前是不是这个职业」
+//   · 技能常量 (uint)  —— ActionID：技能在游戏里的唯一 ID（替换图标/判定连招用）
+//   · Buffs           —— 自身状态效果 ID（HasEffect(...) 判断用）
+//   · Debuffs         —— 目标身上的状态 ID（目标是否有 DoT 等）
+//   · Levels          —— 该技能解锁等级（等级不够时不能替换成高级技能）
+// 文件下半部分的 class : CustomCombo 才是真正的连招状态机。
+// ============================================================================
 internal static class DRG
 {
+    /// <summary>基础职业课 ID（如格斗家之于武僧）</summary>
     public const byte ClassID = 4;
+    /// <summary>职业 ID（用于职业匹配门禁）</summary>
     public const byte JobID = 22;
 
+    /// <summary>技能 ActionID：热键上放的技能在游戏数据库中的编号</summary>
     public const uint
         // Single Target
-        TrueThrust = 75,
-        VorpalThrust = 78,
-        Disembowel = 87,
-        FullThrust = 84,
-        ChaosThrust = 88,
-        WheelingThrust = 3556,
-        FangAndClaw = 3554,
-        HeavensThrust = 25771,
-        ChaoticSpring = 25772,
-        RaidenThrust = 16479,
-        LanceBarrage = 36954,
-        SpiralBlow = 36955,
-        Drakesbane = 36952,
+        TrueThrust = 75, // 精准刺
+        VorpalThrust = 78, // 贯穿刺
+        Disembowel = 87, // 开膛枪
+        FullThrust = 84, // 直刺
+        ChaosThrust = 88, // 混沌刺
+        WheelingThrust = 3556, // 回旋枪
+        FangAndClaw = 3554, // 牙咬
+        HeavensThrust = 25771, // 天国刺
+        ChaoticSpring = 25772, // 混沌之春
+        RaidenThrust = 16479, // 雷龙穿刺
+        LanceBarrage = 36954, // 长枪齐射
+        SpiralBlow = 36955, // 螺旋击
+        Drakesbane = 36952, // 龙血终结
         // AoE
-        DoomSpike = 86,
-        SonicThrust = 7397,
-        CoerthanTorment = 16477,
-        DraconianFury = 25770,
+        DoomSpike = 86, // 龙息
+        SonicThrust = 7397, // 音速刺
+        CoerthanTorment = 16477, // 库尔札斯折磨
+        DraconianFury = 25770, // 龙神狂怒
         // Combined
-        Geirskogul = 3555,
-        Nastrond = 7400,
+        Geirskogul = 3555, // 吉尔伽洛什
+        Nastrond = 7400, // 纳斯特隆德
         // Jumps
-        Jump = 92,
-        SpineshatterDive = 95,
-        DragonfireDive = 96,
-        HighJump = 16478,
-        MirageDive = 7399,
+        Jump = 92, // 跳跃
+        SpineshatterDive = 95, // 碎脊
+        DragonfireDive = 96, // 龙炎冲
+        HighJump = 16478, // 高跳
+        MirageDive = 7399, // 幻象冲
         // Dragon
-        Stardiver = 16480,
-        WyrmwindThrust = 25773,
-        RiseOfTheDragon = 36953,
-        Starcross = 36956,
+        Stardiver = 16480, // 星陨
+        WyrmwindThrust = 25773, // 龙风刺
+        RiseOfTheDragon = 36953, // 龙升
+        Starcross = 36956, // 星蚀
         // Buff abilities
-        LanceCharge = 85,
-        DragonSight = 7398,
-        BattleLitany = 3557;
+        LanceCharge = 85, // 长枪冲锋
+        DragonSight = 7398, // 龙眼远视
+        BattleLitany = 3557; // 战斗诗
 
+    /// <summary>自身 Buff 状态 ID：连招里判断「身上有没有这个 buff」</summary>
     public static class Buffs
     {
         public const ushort
-            SharperFangAndClaw = 802,
-            EnhancedWheelingThrust = 803,
-            DiveReady = 1243,
-            DraconianFire = 1863,
-            PowerSurge = 2720,
-            NastrondReady = 3844,
-            Dragonsflight = 3845,
-            StarcrossReady = 3846;
+            SharperFangAndClaw = 802, // 锐利牙咬
+            EnhancedWheelingThrust = 803, // 强化回旋枪
+            DiveReady = 1243, // 俯冲就绪
+            DraconianFire = 1863, // 龙神之火
+            PowerSurge = 2720, // 力量涌动
+            NastrondReady = 3844, // 纳斯特隆德就绪
+            Dragonsflight = 3845, // 龙神飞行
+            StarcrossReady = 3846; // 星蚀就绪
     }
 
+    /// <summary>目标 Debuff 状态 ID：判断目标身上是否有流血/易伤等</summary>
     public static class Debuffs
     {
         public const ushort
-            ChaosThrust = 118,
-            ChaoticSpring = 2719;
+            ChaosThrust = 118, // 混沌刺
+            ChaoticSpring = 2719; // 混沌之春
     }
 
+    /// <summary>解锁等级表：等级不够时不升级替换，避免低级号拿到高级技能</summary>
     public static class Levels
     {
         public const byte
-            VorpalThrust = 4,
-            Disembowel = 18,
-            FullThrust = 26,
-            SpineshatterDive = 45,
-            DragonfireDive = 50,
-            ChaosThrust = 50,
-            BattleLitany = 52,
-            HeavensThrust = 86,
-            ChaoticSpring = 86,
-            FangAndClaw = 56,
-            WheelingThrust = 58,
-            Geirskogul = 60,
-            SonicThrust = 62,
-            Drakesbane = 64,
-            DragonSight = 66,
-            MirageDive = 68,
-            LifeOfTheDragon = 70,
-            CoerthanTorment = 72,
-            HighJump = 74,
-            RaidenThrust = 76,
-            Stardiver = 80,
-            WyrmwindThrust = 90,
-            RiseOfTheDragon = 92,
-            Starcross = 100;
+            VorpalThrust = 4, // 贯穿刺
+            Disembowel = 18, // 开膛枪
+            FullThrust = 26, // 直刺
+            SpineshatterDive = 45, // 碎脊
+            DragonfireDive = 50, // 龙炎冲
+            ChaosThrust = 50, // 混沌刺
+            BattleLitany = 52, // 战斗诗
+            HeavensThrust = 86, // 天国刺
+            ChaoticSpring = 86, // 混沌之春
+            FangAndClaw = 56, // 牙咬
+            WheelingThrust = 58, // 回旋枪
+            Geirskogul = 60, // 吉尔伽洛什
+            SonicThrust = 62, // 音速刺
+            Drakesbane = 64, // 龙血终结
+            DragonSight = 66, // 龙眼远视
+            MirageDive = 68, // 幻象冲
+            LifeOfTheDragon = 70, // 龙神之命
+            CoerthanTorment = 72, // 库尔札斯折磨
+            HighJump = 74, // 高跳
+            RaidenThrust = 76, // 雷龙穿刺
+            Stardiver = 80, // 星陨
+            WyrmwindThrust = 90, // 龙风刺
+            RiseOfTheDragon = 92, // 龙升
+            Starcross = 100; // 星蚀
     }
 }
 
+// ============================================================================
+// 【连招逻辑区】下面每个 class 对应配置里的一条开关（Preset）
+// Invoke：热键被查询时调用，按 上一击/连招计时/等级/Buff 决定返回哪个 ActionID
+// 返回原 actionID = 不替换；返回新 ID = 图标和实际释放都变成那个技能
+// ============================================================================
 internal class DragoonCoerthanTorment : CustomCombo
 {
     protected internal override CustomComboPreset Preset { get; } = CustomComboPreset.DrgAny;
