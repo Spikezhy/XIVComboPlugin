@@ -1,4 +1,4 @@
-﻿using Dalamud.Game.ClientState.JobGauge.Types;
+using Dalamud.Game.ClientState.JobGauge.Types;
 
 namespace XIVCombo.Combos;
 
@@ -147,73 +147,97 @@ internal class DragoonCoerthanTorment : CustomCombo
 
 internal class DragoonSingleTargetThrust : CustomCombo
 {
+    // 龙枪 buff（开膛枪 PowerSurge/力量涌动）剩余低于该秒数时，切回混沌线补 buff
+    private const float PowerSurgeRefreshThreshold = 12f;
+
     protected internal override CustomComboPreset Preset { get; } = CustomComboPreset.DrgAny;
 
     protected override ComboAction Invoke(uint actionID, uint lastComboMove, float comboTime, byte level)
     {
-        if (actionID == DRG.ChaosThrust || actionID == DRG.ChaoticSpring ||
-            actionID == DRG.FullThrust || actionID == DRG.HeavensThrust)
+        if (actionID != DRG.ChaosThrust && actionID != DRG.ChaoticSpring &&
+            actionID != DRG.FullThrust && actionID != DRG.HeavensThrust)
+            return actionID;
+
+        var fullOn = IsEnabled(CustomComboPreset.DragoonFullThrustCombo);
+        var chaosOn = IsEnabled(CustomComboPreset.DragoonChaosThrustCombo);
+        if (!fullOn && !chaosOn)
+            return actionID;
+
+        // 连招收尾：牙咬/回旋枪 之后接 云蒸龙变（两条线共用）
+        if (level >= DRG.Levels.Drakesbane &&
+            (lastComboMove == DRG.WheelingThrust || lastComboMove == DRG.FangAndClaw))
+            return DRG.Drakesbane; // 龙牙龙爪2云蒸龙变
+
+        // —— 路径选择 ——
+        // 连招中途先打完当前线，避免中途断连；起手/二段时按龙枪 buff 决定走哪条线。
+        // 双开关都开 = 单键自动切换；只开一个 = 固定该线（且仅对应按钮生效）。
+        var midFullChain = lastComboMove == DRG.VorpalThrust || lastComboMove == DRG.LanceBarrage ||
+                           lastComboMove == DRG.FullThrust || lastComboMove == DRG.HeavensThrust;
+        var midChaosChain = lastComboMove == DRG.Disembowel || lastComboMove == DRG.SpiralBlow ||
+                            lastComboMove == DRG.ChaosThrust || lastComboMove == DRG.ChaoticSpring;
+
+        bool useChaos;
+        if (midFullChain && comboTime > 0)
         {
-            if ((IsEnabled(CustomComboPreset.DragoonChaosThrustCombo) ||
-                IsEnabled(CustomComboPreset.DragoonFullThrustCombo)) &&
-                level >= DRG.Levels.Drakesbane &&
-                (lastComboMove == DRG.WheelingThrust || lastComboMove == DRG.FangAndClaw))      //龙牙龙爪2云蒸龙变
-                return DRG.Drakesbane;
+            useChaos = false;
+        }
+        else if (midChaosChain && comboTime > 0)
+        {
+            useChaos = true;
+        }
+        else if (fullOn && chaosOn)
+        {
+            // 单键：读龙枪 buff（Disembowel 施加的 PowerSurge）剩余时间
+            // 缺失或 < 6s → 混沌线补 buff；否则 → 直刺线打输出
+            var surge = FindEffect(DRG.Buffs.PowerSurge);
+            useChaos = surge is null || surge.RemainingTime < PowerSurgeRefreshThreshold;
+        }
+        else if (chaosOn)
+        {
+            if (actionID != DRG.ChaosThrust && actionID != DRG.ChaoticSpring)
+                return actionID;
+            useChaos = true;
+        }
+        else
+        {
+            if (actionID != DRG.FullThrust && actionID != DRG.HeavensThrust)
+                return actionID;
+            useChaos = false;
+        }
 
-            if ((IsEnabled(CustomComboPreset.DragoonFullThrustCombo) &&
-                (actionID == DRG.FullThrust || actionID == DRG.HeavensThrust)))
-            {
-                if ((lastComboMove == DRG.FullThrust || lastComboMove == DRG.HeavensThrust) &&
-                    level >= DRG.Levels.FangAndClaw)
-                    // Claw
-                    return OriginalHook(DRG.FangAndClaw);                                       //直刺&苍穹刺2龙牙龙爪
+        if (useChaos)
+        {
+            // —— 混沌线：补龙枪 buff ——
+            if ((lastComboMove == DRG.ChaosThrust || lastComboMove == DRG.ChaoticSpring) &&
+                level >= DRG.Levels.WheelingThrust)
+                return OriginalHook(DRG.WheelingThrust); // 樱花缭乱2龙尾大回旋
 
-                if ((lastComboMove == DRG.VorpalThrust || lastComboMove == DRG.LanceBarrage) &&
-                    level >= DRG.Levels.FullThrust)
-                    // Heavens' Thrust
-                    return OriginalHook(DRG.FullThrust);                                        //前冲刺&贯通刺2直刺&苍穹刺
-            }
-
-            if ((IsEnabled(CustomComboPreset.DragoonChaosThrustCombo) &&
-                (actionID == DRG.ChaosThrust || actionID == DRG.ChaoticSpring)))
-            {
-                if ((lastComboMove == DRG.ChaosThrust || lastComboMove == DRG.ChaoticSpring) &&
-                    level >= DRG.Levels.WheelingThrust)
-                    // Wheeling
-                    return OriginalHook(DRG.WheelingThrust);                                    //樱花缭乱2龙尾大回旋
-
-                if ((lastComboMove == DRG.Disembowel || lastComboMove == DRG.SpiralBlow) &&
-                    level >= DRG.Levels.ChaosThrust)
-                    // ChaoticSpring
-                    return OriginalHook(DRG.ChaosThrust);                                       //螺旋击2樱花缭乱
-            }
+            if ((lastComboMove == DRG.Disembowel || lastComboMove == DRG.SpiralBlow) &&
+                level >= DRG.Levels.ChaosThrust)
+                return OriginalHook(DRG.ChaosThrust); // 螺旋击2樱花缭乱
 
             if ((lastComboMove == DRG.TrueThrust || lastComboMove == DRG.RaidenThrust) &&
                 level >= DRG.Levels.Disembowel)
-            {
-                if (IsEnabled(CustomComboPreset.DragoonChaosThrustCombo) &&
-                    (actionID == DRG.ChaosThrust || actionID == DRG.ChaoticSpring))
-                    return OriginalHook(DRG.Disembowel);                                     //精准刺&龙眼雷电2开膛枪&螺旋击   
-                
-            }
+                return OriginalHook(DRG.Disembowel); // 精准刺&龙眼雷电2开膛枪&螺旋击
+
+            return (OriginalHook(DRG.TrueThrust), GetTint(CustomComboPreset.DragoonChaosThrustCombo));
+        }
+        else
+        {
+            // —— 直刺线：打输出 ——
+            if ((lastComboMove == DRG.FullThrust || lastComboMove == DRG.HeavensThrust) &&
+                level >= DRG.Levels.FangAndClaw)
+                return OriginalHook(DRG.FangAndClaw); // 直刺&苍穹刺2龙牙龙爪
+
+            if ((lastComboMove == DRG.VorpalThrust || lastComboMove == DRG.LanceBarrage) &&
+                level >= DRG.Levels.FullThrust)
+                return OriginalHook(DRG.FullThrust); // 前冲刺&贯通刺2直刺&苍穹刺
 
             if ((lastComboMove == DRG.TrueThrust || lastComboMove == DRG.RaidenThrust) &&
                 level >= DRG.Levels.VorpalThrust)
-            {
-                if ((IsEnabled(CustomComboPreset.DragoonFullThrustCombo) &&
-                    (actionID == DRG.FullThrust || actionID == DRG.HeavensThrust)))
-                    return OriginalHook(DRG.VorpalThrust);                                      //精准刺&龙眼雷电2贯通刺&前冲刺
-            }
+                return OriginalHook(DRG.VorpalThrust); // 精准刺&龙眼雷电2贯通刺&前冲刺
 
-            if (IsEnabled(CustomComboPreset.DragoonFullThrustCombo) &&
-                (actionID == DRG.FullThrust || actionID == DRG.HeavensThrust))
-                return (OriginalHook(DRG.TrueThrust), GetTint(CustomComboPreset.DragoonFullThrustCombo));
-
-            if (IsEnabled(CustomComboPreset.DragoonChaosThrustCombo) &&
-                (actionID == DRG.ChaosThrust || actionID == DRG.ChaoticSpring))
-                return (OriginalHook(DRG.TrueThrust), GetTint(CustomComboPreset.DragoonChaosThrustCombo));
+            return (OriginalHook(DRG.TrueThrust), GetTint(CustomComboPreset.DragoonFullThrustCombo));
         }
-
-        return actionID;
     }
 }
