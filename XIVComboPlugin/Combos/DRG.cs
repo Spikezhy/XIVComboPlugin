@@ -157,7 +157,7 @@ internal class DragoonSingleTargetThrust : CustomCombo
             if ((IsEnabled(CustomComboPreset.DragoonChaosThrustCombo) ||
                 IsEnabled(CustomComboPreset.DragoonFullThrustCombo)) &&
                 level >= DRG.Levels.Drakesbane &&
-                (lastComboMove == DRG.WheelingThrust || lastComboMove == DRG.FangAndClaw))
+                (lastComboMove == DRG.WheelingThrust || lastComboMove == DRG.FangAndClaw))      //龙牙龙爪2云蒸龙变
                 return DRG.Drakesbane;
 
             if ((IsEnabled(CustomComboPreset.DragoonFullThrustCombo) &&
@@ -166,12 +166,12 @@ internal class DragoonSingleTargetThrust : CustomCombo
                 if ((lastComboMove == DRG.FullThrust || lastComboMove == DRG.HeavensThrust) &&
                     level >= DRG.Levels.FangAndClaw)
                     // Claw
-                    return OriginalHook(DRG.FangAndClaw);
+                    return OriginalHook(DRG.FangAndClaw);                                       //直刺&苍穹刺2龙牙龙爪
 
                 if ((lastComboMove == DRG.VorpalThrust || lastComboMove == DRG.LanceBarrage) &&
                     level >= DRG.Levels.FullThrust)
                     // Heavens' Thrust
-                    return OriginalHook(DRG.FullThrust);
+                    return OriginalHook(DRG.FullThrust);                                        //前冲刺&贯通刺2直刺&苍穹刺
             }
 
             if ((IsEnabled(CustomComboPreset.DragoonChaosThrustCombo) &&
@@ -180,12 +180,12 @@ internal class DragoonSingleTargetThrust : CustomCombo
                 if ((lastComboMove == DRG.ChaosThrust || lastComboMove == DRG.ChaoticSpring) &&
                     level >= DRG.Levels.WheelingThrust)
                     // Wheeling
-                    return OriginalHook(DRG.WheelingThrust);
+                    return OriginalHook(DRG.WheelingThrust);                                    //樱花缭乱2龙尾大回旋
 
                 if ((lastComboMove == DRG.Disembowel || lastComboMove == DRG.SpiralBlow) &&
                     level >= DRG.Levels.ChaosThrust)
                     // ChaoticSpring
-                    return OriginalHook(DRG.ChaosThrust);
+                    return OriginalHook(DRG.ChaosThrust);                                       //螺旋击2樱花缭乱
             }
 
             if ((lastComboMove == DRG.TrueThrust || lastComboMove == DRG.RaidenThrust) &&
@@ -193,7 +193,7 @@ internal class DragoonSingleTargetThrust : CustomCombo
             {
                 if (IsEnabled(CustomComboPreset.DragoonChaosThrustCombo) &&
                     (actionID == DRG.ChaosThrust || actionID == DRG.ChaoticSpring))
-                    return OriginalHook(DRG.Disembowel);
+                    return OriginalHook(DRG.Disembowel);                                     //精准刺&龙眼雷电2开膛枪&螺旋击   
                 
             }
 
@@ -202,7 +202,7 @@ internal class DragoonSingleTargetThrust : CustomCombo
             {
                 if ((IsEnabled(CustomComboPreset.DragoonFullThrustCombo) &&
                     (actionID == DRG.FullThrust || actionID == DRG.HeavensThrust)))
-                    return OriginalHook(DRG.VorpalThrust);
+                    return OriginalHook(DRG.VorpalThrust);                                      //精准刺&龙眼雷电2贯通刺&前冲刺
             }
 
             if (IsEnabled(CustomComboPreset.DragoonFullThrustCombo) &&
