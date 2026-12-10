@@ -170,22 +170,15 @@ public enum CustomComboPreset
     // ====================================================================================
     #region DRAGOON
 
-    [TintableCombo]
-    [IconsCombo([DRG.RaidenThrust, UTL.ArrowLeft, DRG.Drakesbane, UTL.ArrowLeft, DRG.FangAndClaw, UTL.ArrowLeft, DRG.FullThrust, UTL.ArrowLeft, DRG.VorpalThrust, UTL.ArrowLeft, DRG.TrueThrust])]
+    [IconsCombo([DRG.RaidenThrust, UTL.ArrowLeft, DRG.Drakesbane, UTL.ArrowLeft, DRG.FangAndClaw, UTL.Blank, DRG.WheelingThrust, UTL.ArrowLeft, DRG.ChaosThrust, UTL.ArrowLeft, DRG.Disembowel, UTL.ArrowLeft, DRG.TrueThrust])]
     [SectionCombo("Single Target")]
-    [CustomComboInfo("Full Thrust Combo", "Replace Full Thrust with its combo chain.", DRG.JobID)]
-    DragoonFullThrustCombo = 2204,
-
-    [TintableCombo]
-    [IconsCombo([DRG.RaidenThrust, UTL.ArrowLeft, DRG.Drakesbane, UTL.ArrowLeft, DRG.WheelingThrust, UTL.ArrowLeft, DRG.ChaosThrust, UTL.ArrowLeft, DRG.Disembowel, UTL.ArrowLeft, DRG.TrueThrust])]
-    [SectionCombo("Single Target")]
-    [CustomComboInfo("Chaos Thrust Combo", "Replace Chaos Thrust with its combo chain.", DRG.JobID)]
-    DragoonChaosThrustCombo = 2203,
+    [CustomComboInfo("Single Key Combo", "One-button ST chain: finish current line mid-combo, otherwise pick Chaos/Full line by Power Surge remaining.", DRG.JobID)]
+    DragoonSingleKeyCombo = 2205,
 
     [IconsCombo([DRG.CoerthanTorment, UTL.ArrowLeft, DRG.SonicThrust, UTL.ArrowLeft, DRG.DoomSpike])]
     [SectionCombo("Area of Effect")]
-    [CustomComboInfo("Coerthan Torment Combo", "Replace Coerthan Torment with its combo chain.", DRG.JobID)]
-    DragoonCoerthanTormentCombo = 2202,
+    [CustomComboInfo("AOE Single Key Combo", "One-button AOE chain (combo timer only): place any of DoomSpike/SonicThrust/CoerthanTorment on the hotbar.", DRG.JobID)]
+    DragoonAoeSingleKeyCombo = 2202,
 
     #endregion
     // ====================================================================================
@@ -243,6 +236,11 @@ public enum CustomComboPreset
     [SectionCombo("Single Target")]
     [CustomComboInfo("Single Key Combo", "One-button form loop: pick skill by form+fury; during Perfect Balance fill Beast Chakra toward the target combo, then Masterful Blitz.", MNK.JobID)]
     MonkSingleKeyCombo = 2020,
+
+    [IconsCombo([MNK.ArmOfTheDestroyer, UTL.ArrowLeft, MNK.ShadowOfTheDestroyer, UTL.Blank, MNK.FourPointFury, UTL.Blank, MNK.Rockbreaker])]
+    [SectionCombo("Area of Effect")]
+    [CustomComboInfo("AOE Single Key Combo", "One-button AOE form loop (no fury branch); Perfect Balance fills Beast Chakra with line AOE skills, then Masterful Blitz.", MNK.JobID)]
+    MonkAoeSingleKeyCombo = 2021,
 
     #endregion
     // ====================================================================================

@@ -103,11 +103,12 @@ internal static class MNK
 
 // ============================================================================
 // 【连招逻辑区】武僧仅保留单键连招（v3 流程）
-// 无完美平衡：读身形 + 功力走正常循环（不产脉轮）
-// 完美平衡中：不看功力，按盘状态定目标组合攒三格脉轮 → 满后 OriginalHook 出 Blitz
+// 最高优先：三格脉轮满 → MasterfulBlitz（OriginalHook 自动变苍气炮/爆裂脚/翻天脚/斗魂旋风脚）
+// 完美平衡中未满：不看功力，按盘状态定目标组合攒三格脉轮
 //   缺阴盘 → 凑三格相同（苍气炮→阴盘）
 //   缺阳盘 → 凑三格不同（爆裂脚→阳盘）
 //   双盘满 → 随意凑（完全体斗魂旋风脚）
+// 无 PB：读身形 + 功力走正常循环（不产脉轮）
 // ============================================================================
 internal class MonkSingleKeyCombo : CustomCombo
 {
@@ -126,10 +127,16 @@ internal class MonkSingleKeyCombo : CustomCombo
 
         var gauge = GetJobGauge<MNKGauge>();
 
+        // —— 最高优先：三格脉轮满 → 释放 MasterfulBlitz ——
+        // 苍气炮/爆裂脚/翻天脚/斗魂旋风脚由 OriginalHook 按量谱+盘状态自动变身
+        // 不依赖 PB Buff；未满则原样走下方原有逻辑
+        if (level >= MNK.Levels.MasterfulBlitz && !gauge.BeastChakra.Contains(BeastChakra.None))
+            return OriginalHook(MNK.MasterfulBlitz);
+
         // —— 完美平衡分支（需已解锁妙技连击）——
         if (level >= MNK.Levels.MasterfulBlitz && HasEffect(MNK.Buffs.PerfectBalance))
         {
-            // 三格满 → Blitz；苍气炮/爆裂脚/翻天脚/斗魂旋风脚均由 OriginalHook 按量谱自动变身
+            // 三格满 → Blitz（与上方最高优先重复，保留结构不影响原逻辑）
             if (!gauge.BeastChakra.Contains(BeastChakra.None))
                 return OriginalHook(MNK.MasterfulBlitz);
 
@@ -214,5 +221,93 @@ internal class MonkSingleKeyCombo : CustomCombo
             return MNK.Demolish;
 
         return OriginalHook(MNK.SnapPunch);
+    }
+}
+
+// ============================================================================
+// AOE 单键连招：与单体同构（Blitz 最高优先 / PB 攒盘），差异仅在：
+// 正常循环只读身形、每身形固定一个 AOE 技能（无功力二选一）
+// PB 攒脉轮打目标线 AOE（破砕 / 四面拳 / 地烈脚）
+// ============================================================================
+internal class MonkAoeSingleKeyCombo : CustomCombo
+{
+    // 热键入口：仅三个 AOE 技能及其 DT 升级版
+    private static bool IsEntryAction(uint actionID)
+        => actionID is MNK.ArmOfTheDestroyer or MNK.ShadowOfTheDestroyer
+            or MNK.FourPointFury or MNK.Rockbreaker;
+
+    protected internal override CustomComboPreset Preset { get; } = CustomComboPreset.MonkAoeSingleKeyCombo;
+
+    protected override ComboAction Invoke(uint actionID, uint lastComboMove, float comboTime, byte level)
+    {
+        if (!IsEntryAction(actionID))
+            return actionID;
+
+        var gauge = GetJobGauge<MNKGauge>();
+
+        // —— 最高优先：三格脉轮满 → MasterfulBlitz（同单体）——
+        if (level >= MNK.Levels.MasterfulBlitz && !gauge.BeastChakra.Contains(BeastChakra.None))
+            return OriginalHook(MNK.MasterfulBlitz);
+
+        // —— 完美平衡中未满 → 打目标线 AOE 攒脉轮（不看功力）——
+        if (level >= MNK.Levels.MasterfulBlitz && HasEffect(MNK.Buffs.PerfectBalance))
+            return GetAoeChakraFillSkill(gauge);
+
+        // —— 正常 AOE 循环：只读身形，每身形一个技能 ——
+        return GetAoeFormLoopSkill();
+    }
+
+    /// <summary>PB 攒脉轮：盘状态定目标组合，打对应线 AOE。</summary>
+    private static uint GetAoeChakraFillSkill(MNKGauge gauge)
+    {
+        var chakras = gauge.BeastChakra;
+        var nadi = gauge.Nadi;
+        var hasLunar = nadi.HasFlag(Nadi.Lunar);
+        var hasSolar = nadi.HasFlag(Nadi.Solar);
+
+        BeastChakra targetType;
+
+        if (!hasLunar)
+        {
+            // 缺阴盘 → 凑三格相同
+            var existing = chakras.FirstOrDefault(c => c != BeastChakra.None);
+            targetType = existing != BeastChakra.None ? existing : BeastChakra.OpoOpo;
+        }
+        else
+        {
+            // 缺阳盘 → 凑不同；双盘满 → 随意补满
+            targetType = FirstMissing(chakras);
+        }
+
+        return targetType switch
+        {
+            BeastChakra.Raptor => MNK.FourPointFury,
+            BeastChakra.Coeurl => MNK.Rockbreaker,
+            _ => OriginalHook(MNK.ArmOfTheDestroyer),
+        };
+    }
+
+    private static BeastChakra FirstMissing(BeastChakra[] chakras)
+    {
+        foreach (var t in new[] { BeastChakra.OpoOpo, BeastChakra.Raptor, BeastChakra.Coeurl })
+        {
+            if (!chakras.Contains(t))
+                return t;
+        }
+
+        return BeastChakra.OpoOpo;
+    }
+
+    /// <summary>正常 AOE 循环：只读身形，每身形固定一个技能（OriginalHook 取升级版）。</summary>
+    private static uint GetAoeFormLoopSkill()
+    {
+        if (HasEffect(MNK.Buffs.OpoOpoForm) ||
+            (!HasEffect(MNK.Buffs.RaptorForm) && !HasEffect(MNK.Buffs.CoerlForm)))
+            return OriginalHook(MNK.ArmOfTheDestroyer);
+
+        if (HasEffect(MNK.Buffs.RaptorForm))
+            return MNK.FourPointFury;
+
+        return MNK.Rockbreaker;
     }
 }

@@ -113,44 +113,43 @@ internal static class DRG
 }
 
 // ============================================================================
-// 【连招逻辑区】下面每个 class 对应配置里的一条开关（Preset）
-// Invoke：热键被查询时调用，按 上一击/连招计时/等级/Buff 决定返回哪个 ActionID
-// 返回原 actionID = 不替换；返回新 ID = 图标和实际释放都变成那个技能
+// 【连招逻辑区】龙骑士仅保留单体一键 + AOE 一键
+// 单体：连招中途打完当前线；起手/二段按龙枪 buff 剩余时间切混沌/直刺线
+// AOE：只看连招计时
 // ============================================================================
-internal class DragoonCoerthanTorment : CustomCombo
+internal class DragoonAoeSingleKeyCombo : CustomCombo
 {
-    protected internal override CustomComboPreset Preset { get; } = CustomComboPreset.DrgAny;
+    protected internal override CustomComboPreset Preset { get; } = CustomComboPreset.DragoonAoeSingleKeyCombo;
 
     protected override ComboAction Invoke(uint actionID, uint lastComboMove, float comboTime, byte level)
     {
-        if (actionID == DRG.CoerthanTorment)
+        // 一键入口：AOE 三技能 + DT 升级版（龙神狂怒），只看连招计时
+        if (actionID == DRG.CoerthanTorment || actionID == DRG.SonicThrust ||
+            actionID == DRG.DoomSpike || actionID == DRG.DraconianFury)
         {
-            if (IsEnabled(CustomComboPreset.DragoonCoerthanTormentCombo))
+            if (comboTime > 0)
             {
-                if (comboTime > 0)
-                {
-                    if (lastComboMove == DRG.SonicThrust && level >= DRG.Levels.CoerthanTorment)
-                        return DRG.CoerthanTorment;
+                if (lastComboMove == DRG.SonicThrust && level >= DRG.Levels.CoerthanTorment)
+                    return DRG.CoerthanTorment;
 
-                    if ((lastComboMove == DRG.DoomSpike || lastComboMove == DRG.DraconianFury) && level >= DRG.Levels.SonicThrust)
-                        return DRG.SonicThrust;
-                }
-
-                // Draconian Fury
-                return OriginalHook(DRG.DoomSpike);
+                if ((lastComboMove == DRG.DoomSpike || lastComboMove == DRG.DraconianFury) && level >= DRG.Levels.SonicThrust)
+                    return DRG.SonicThrust;
             }
+
+            // 起手：龙息（OriginalHook 升级为龙神狂怒）
+            return OriginalHook(DRG.DoomSpike);
         }
 
         return actionID;
     }
 }
 
-internal class DragoonSingleTargetThrust : CustomCombo
+internal class DragoonSingleKeyCombo : CustomCombo
 {
     // 龙枪 buff（开膛枪 PowerSurge/力量涌动）剩余低于该秒数时，切回混沌线补 buff
     private const float PowerSurgeRefreshThreshold = 12f;
 
-    protected internal override CustomComboPreset Preset { get; } = CustomComboPreset.DrgAny;
+    protected internal override CustomComboPreset Preset { get; } = CustomComboPreset.DragoonSingleKeyCombo;
 
     protected override ComboAction Invoke(uint actionID, uint lastComboMove, float comboTime, byte level)
     {
@@ -158,19 +157,13 @@ internal class DragoonSingleTargetThrust : CustomCombo
             actionID != DRG.FullThrust && actionID != DRG.HeavensThrust)
             return actionID;
 
-        var fullOn = IsEnabled(CustomComboPreset.DragoonFullThrustCombo);
-        var chaosOn = IsEnabled(CustomComboPreset.DragoonChaosThrustCombo);
-        if (!fullOn && !chaosOn)
-            return actionID;
-
         // 连招收尾：牙咬/回旋枪 之后接 云蒸龙变（两条线共用）
         if (level >= DRG.Levels.Drakesbane &&
             (lastComboMove == DRG.WheelingThrust || lastComboMove == DRG.FangAndClaw))
-            return DRG.Drakesbane; // 龙牙龙爪2云蒸龙变
+            return DRG.Drakesbane;
 
         // —— 路径选择 ——
         // 连招中途先打完当前线，避免中途断连；起手/二段时按龙枪 buff 决定走哪条线。
-        // 双开关都开 = 单键自动切换；只开一个 = 固定该线（且仅对应按钮生效）。
         var midFullChain = lastComboMove == DRG.VorpalThrust || lastComboMove == DRG.LanceBarrage ||
                            lastComboMove == DRG.FullThrust || lastComboMove == DRG.HeavensThrust;
         var midChaosChain = lastComboMove == DRG.Disembowel || lastComboMove == DRG.SpiralBlow ||
@@ -185,24 +178,12 @@ internal class DragoonSingleTargetThrust : CustomCombo
         {
             useChaos = true;
         }
-        else if (fullOn && chaosOn)
-        {
-            // 单键：读龙枪 buff（Disembowel 施加的 PowerSurge）剩余时间
-            // 缺失或 < 6s → 混沌线补 buff；否则 → 直刺线打输出
-            var surge = FindEffect(DRG.Buffs.PowerSurge);
-            useChaos = surge is null || surge.RemainingTime < PowerSurgeRefreshThreshold;
-        }
-        else if (chaosOn)
-        {
-            if (actionID != DRG.ChaosThrust && actionID != DRG.ChaoticSpring)
-                return actionID;
-            useChaos = true;
-        }
         else
         {
-            if (actionID != DRG.FullThrust && actionID != DRG.HeavensThrust)
-                return actionID;
-            useChaos = false;
+            // 单键：读龙枪 buff（Disembowel 施加的 PowerSurge）剩余时间
+            // 缺失或 < 12s → 混沌线补 buff；否则 → 直刺线打输出
+            var surge = FindEffect(DRG.Buffs.PowerSurge);
+            useChaos = surge is null || surge.RemainingTime < PowerSurgeRefreshThreshold;
         }
 
         if (useChaos)
@@ -210,34 +191,34 @@ internal class DragoonSingleTargetThrust : CustomCombo
             // —— 混沌线：补龙枪 buff ——
             if ((lastComboMove == DRG.ChaosThrust || lastComboMove == DRG.ChaoticSpring) &&
                 level >= DRG.Levels.WheelingThrust)
-                return OriginalHook(DRG.WheelingThrust); // 樱花缭乱2龙尾大回旋
+                return OriginalHook(DRG.WheelingThrust);
 
             if ((lastComboMove == DRG.Disembowel || lastComboMove == DRG.SpiralBlow) &&
                 level >= DRG.Levels.ChaosThrust)
-                return OriginalHook(DRG.ChaosThrust); // 螺旋击2樱花缭乱
+                return OriginalHook(DRG.ChaosThrust);
 
             if ((lastComboMove == DRG.TrueThrust || lastComboMove == DRG.RaidenThrust) &&
                 level >= DRG.Levels.Disembowel)
-                return OriginalHook(DRG.Disembowel); // 精准刺&龙眼雷电2开膛枪&螺旋击
+                return OriginalHook(DRG.Disembowel);
 
-            return (OriginalHook(DRG.TrueThrust), GetTint(CustomComboPreset.DragoonChaosThrustCombo));
+            return OriginalHook(DRG.TrueThrust);
         }
         else
         {
             // —— 直刺线：打输出 ——
             if ((lastComboMove == DRG.FullThrust || lastComboMove == DRG.HeavensThrust) &&
                 level >= DRG.Levels.FangAndClaw)
-                return OriginalHook(DRG.FangAndClaw); // 直刺&苍穹刺2龙牙龙爪
+                return OriginalHook(DRG.FangAndClaw);
 
             if ((lastComboMove == DRG.VorpalThrust || lastComboMove == DRG.LanceBarrage) &&
                 level >= DRG.Levels.FullThrust)
-                return OriginalHook(DRG.FullThrust); // 前冲刺&贯通刺2直刺&苍穹刺
+                return OriginalHook(DRG.FullThrust);
 
             if ((lastComboMove == DRG.TrueThrust || lastComboMove == DRG.RaidenThrust) &&
                 level >= DRG.Levels.VorpalThrust)
-                return OriginalHook(DRG.VorpalThrust); // 精准刺&龙眼雷电2贯通刺&前冲刺
+                return OriginalHook(DRG.VorpalThrust);
 
-            return (OriginalHook(DRG.TrueThrust), GetTint(CustomComboPreset.DragoonFullThrustCombo));
+            return OriginalHook(DRG.TrueThrust);
         }
     }
 }
