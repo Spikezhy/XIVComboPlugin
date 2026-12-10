@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Linq;
 
 using Dalamud.Game.ClientState.JobGauge.Enums;
@@ -102,79 +102,117 @@ internal static class MNK
 }
 
 // ============================================================================
-// 【连招逻辑区】下面每个 class 对应配置里的一条开关（Preset）
-// Invoke：热键被查询时调用，按 上一击/连招计时/等级/Buff 决定返回哪个 ActionID
-// 返回原 actionID = 不替换；返回新 ID = 图标和实际释放都变成那个技能
+// 【连招逻辑区】武僧仅保留单键连招（v3 流程）
+// 无完美平衡：读身形 + 功力走正常循环（不产脉轮）
+// 完美平衡中：不看功力，按盘状态定目标组合攒三格脉轮 → 满后 OriginalHook 出 Blitz
+//   缺阴盘 → 凑三格相同（苍气炮→阴盘）
+//   缺阳盘 → 凑三格不同（爆裂脚→阳盘）
+//   双盘满 → 随意凑（完全体斗魂旋风脚）
 // ============================================================================
-internal class MonkOpoCombo : CustomCombo
+internal class MonkSingleKeyCombo : CustomCombo
 {
-    protected internal override CustomComboPreset Preset { get; } = CustomComboPreset.MonkOpoFeature;
+    // 热键入口：三个 builder + 三个 finisher 及其 DT 升级版
+    private static bool IsEntryAction(uint actionID)
+        => actionID is MNK.Bootshine or MNK.LeapingOpo or MNK.DragonKick
+            or MNK.TrueStrike or MNK.RisingRaptor or MNK.TwinSnakes
+            or MNK.SnapPunch or MNK.PouncingCoeurl or MNK.Demolish;
+
+    protected internal override CustomComboPreset Preset { get; } = CustomComboPreset.MonkSingleKeyCombo;
 
     protected override ComboAction Invoke(uint actionID, uint lastComboMove, float comboTime, byte level)
     {
-        if (actionID == MNK.Bootshine || actionID == MNK.LeapingOpo)
-        {
-            var gauge = GetJobGauge<MNKGauge>();
+        if (!IsEntryAction(actionID))
+            return actionID;
 
+        var gauge = GetJobGauge<MNKGauge>();
+
+        // —— 完美平衡分支（需已解锁妙技连击）——
+        if (level >= MNK.Levels.MasterfulBlitz && HasEffect(MNK.Buffs.PerfectBalance))
+        {
+            // 三格满 → Blitz；苍气炮/爆裂脚/翻天脚/斗魂旋风脚均由 OriginalHook 按量谱自动变身
+            if (!gauge.BeastChakra.Contains(BeastChakra.None))
+                return OriginalHook(MNK.MasterfulBlitz);
+
+            // 未满 → 按盘状态定目标，直接打目标脉轮对应线（不看功力）
+            return GetChakraFillSkill(gauge);
+        }
+
+        // —— 正常身形循环（不产脉轮）——
+        return GetFormLoopSkill(gauge, level);
+    }
+
+    /// <summary>PB 攒脉轮：按 阴/阳盘 缺失情况决定凑相同还是不同，返回对应线的 finisher。</summary>
+    private static uint GetChakraFillSkill(MNKGauge gauge)
+    {
+        var chakras = gauge.BeastChakra;
+        var nadi = gauge.Nadi;
+        var hasLunar = nadi.HasFlag(Nadi.Lunar);
+        var hasSolar = nadi.HasFlag(Nadi.Solar);
+
+        BeastChakra targetType;
+
+        if (!hasLunar)
+        {
+            // 缺阴盘 → 凑三格相同：沿用已有类型，空则默认猿猴
+            var existing = chakras.FirstOrDefault(c => c != BeastChakra.None);
+            targetType = existing != BeastChakra.None ? existing : BeastChakra.OpoOpo;
+        }
+        else if (!hasSolar)
+        {
+            // 缺阳盘 → 凑三格不同：补尚未拥有的类型
+            targetType = FirstMissing(chakras);
+        }
+        else
+        {
+            // 双盘已满 → 随意补满（下一次 Blitz 即完全体）
+            targetType = FirstMissing(chakras);
+        }
+
+        // 目标线 finisher（PB 下无身形限制，OriginalHook 取 DT 升级版）
+        return targetType switch
+        {
+            BeastChakra.Raptor => OriginalHook(MNK.TrueStrike),
+            BeastChakra.Coeurl => OriginalHook(MNK.SnapPunch),
+            _ => OriginalHook(MNK.Bootshine),
+        };
+    }
+
+    private static BeastChakra FirstMissing(BeastChakra[] chakras)
+    {
+        foreach (var t in new[] { BeastChakra.OpoOpo, BeastChakra.Raptor, BeastChakra.Coeurl })
+        {
+            if (!chakras.Contains(t))
+                return t;
+        }
+
+        return BeastChakra.OpoOpo;
+    }
+
+    /// <summary>正常循环：按当前身形选线，线内按功力选 builder/finisher。无身形默认猿猴线。</summary>
+    private static uint GetFormLoopSkill(MNKGauge gauge, byte level)
+    {
+        // 猿猴形 或 无身形（起手/刚出 PB）
+        if (HasEffect(MNK.Buffs.OpoOpoForm) ||
+            (!HasEffect(MNK.Buffs.RaptorForm) && !HasEffect(MNK.Buffs.CoerlForm)))
+        {
             if (gauge.OpoOpoFury == 0 && level >= MNK.Levels.DragonKick)
                 return MNK.DragonKick;
+
+            return OriginalHook(MNK.Bootshine);
         }
 
-        return actionID;
-    }
-}
-
-internal class MonkRaptorCombo : CustomCombo
-{
-    protected internal override CustomComboPreset Preset { get; } = CustomComboPreset.MonkRaptorFeature;
-
-    protected override ComboAction Invoke(uint actionID, uint lastComboMove, float comboTime, byte level)
-    {
-        if (actionID == MNK.TrueStrike || actionID == MNK.RisingRaptor)
+        if (HasEffect(MNK.Buffs.RaptorForm))
         {
-            var gauge = GetJobGauge<MNKGauge>();
-
             if (gauge.RaptorFury == 0 && level >= MNK.Levels.TwinSnakes)
                 return MNK.TwinSnakes;
+
+            return OriginalHook(MNK.TrueStrike);
         }
 
-        return actionID;
-    }
-}
+        // 猎豹形
+        if (gauge.CoeurlFury == 0 && level >= MNK.Levels.Demolish)
+            return MNK.Demolish;
 
-internal class MonkCoeurlCombo : CustomCombo
-{
-    protected internal override CustomComboPreset Preset { get; } = CustomComboPreset.MonkCoeurlFeature;
-
-    protected override ComboAction Invoke(uint actionID, uint lastComboMove, float comboTime, byte level)
-    {
-        if (actionID == MNK.SnapPunch || actionID == MNK.PouncingCoeurl)
-        {
-            var gauge = GetJobGauge<MNKGauge>();
-
-            if (gauge.CoeurlFury == 0 && level >= MNK.Levels.Demolish)
-                return MNK.Demolish;
-        }
-
-        return actionID;
-    }
-}
-
-internal class MonkPerfectBalance : CustomCombo
-{
-    protected internal override CustomComboPreset Preset { get; } = CustomComboPreset.MonkPerfectBalanceFeature;
-
-    protected override ComboAction Invoke(uint actionID, uint lastComboMove, float comboTime, byte level)
-    {
-        if (actionID == MNK.PerfectBalance)
-        {
-            var gauge = GetJobGauge<MNKGauge>();
-
-            if (!gauge.BeastChakra.Contains(BeastChakra.None) && level >= MNK.Levels.MasterfulBlitz)
-                // Chakra actions
-                return OriginalHook(MNK.MasterfulBlitz);
-        }
-
-        return actionID;
+        return OriginalHook(MNK.SnapPunch);
     }
 }

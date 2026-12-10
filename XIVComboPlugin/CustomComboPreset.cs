@@ -239,25 +239,10 @@ public enum CustomComboPreset
     // ====================================================================================
     #region MONK
 
-    [IconsCombo([MNK.Bootshine, UTL.ArrowLeft, MNK.DragonKick])]
+    [IconsCombo([MNK.Bootshine, UTL.ArrowLeft, MNK.DragonKick, UTL.Blank, MNK.TrueStrike, UTL.ArrowLeft, MNK.TwinSnakes, UTL.Blank, MNK.SnapPunch, UTL.ArrowLeft, MNK.Demolish])]
     [SectionCombo("Single Target")]
-    [CustomComboInfo("Opo Feature", "Replace Bootshine/Leaping Opo with Dragon Kick if you don't have any Opo's fury stack.", MNK.JobID)]
-    MonkOpoFeature = 2017,
-
-    [IconsCombo([MNK.TrueStrike, UTL.ArrowLeft, MNK.TwinSnakes])]
-    [SectionCombo("Single Target")]
-    [CustomComboInfo("Raptor Feature", "Replace True Strike with Twin Snakes if you don't have any Raptor's fury stack.", MNK.JobID)]
-    MonkRaptorFeature = 2018,
-
-    [IconsCombo([MNK.SnapPunch, UTL.ArrowLeft, MNK.Demolish])]
-    [SectionCombo("Single Target")]
-    [CustomComboInfo("Coeurl Feature", "Replace Snap Punch with Demolish if you don't have any Coeurl's fury stack.", MNK.JobID)]
-    MonkCoeurlFeature = 2019,
-
-    [IconsCombo([MNK.PerfectBalance, UTL.ArrowLeft, MNK.MasterfulBlitz, UTL.Blank, UTL.Blank, UTL.Checkmark])]
-    [SectionCombo("Masterful Blitz")]
-    [CustomComboInfo("Perfect Balance Feature", "Replace Perfect Balance with Masterful Blitz when you have 3 Beast Chakra.", MNK.JobID)]
-    MonkPerfectBalanceFeature = 2004,
+    [CustomComboInfo("Single Key Combo", "One-button form loop: pick skill by form+fury; during Perfect Balance fill Beast Chakra toward the target combo, then Masterful Blitz.", MNK.JobID)]
+    MonkSingleKeyCombo = 2020,
 
     #endregion
     // ====================================================================================
