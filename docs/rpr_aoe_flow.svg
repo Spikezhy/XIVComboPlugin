@@ -1,0 +1,81 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 544" width="100%">
+<style>
+text { font-family: -apple-system, 'PingFang SC', 'Microsoft YaHei', sans-serif; }
+</style>
+<defs>
+<marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+<path d="M2 1L8 5L2 9" fill="none" stroke="context-stroke" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+</marker>
+</defs>
+
+<text x="340" y="16" text-anchor="middle" font-size="14" font-weight="500" fill="#444441">钐镰客主键 · AOE 一键流程 v3（定稿）</text>
+
+<!-- 入口 -->
+<rect x="30" y="28" width="190" height="60" rx="8" fill="#F1EFE8" stroke="#5F5E5A" stroke-width="0.5"/>
+<text x="125" y="48" text-anchor="middle" dominant-baseline="central" font-size="12" font-weight="500" fill="#444441">AOE 一键入口</text>
+<text x="125" y="66" text-anchor="middle" dominant-baseline="central" font-size="11" fill="#444441">旋镰·噩梦镰</text>
+<text x="125" y="81" text-anchor="middle" dominant-baseline="central" font-size="11" fill="#444441">Guillotine · 魂镰</text>
+<line x1="125" y1="88" x2="125" y2="108" stroke="#5F5E5A" stroke-width="1" marker-end="url(#arrow)"/>
+
+<!-- ① 预备完满 -->
+<rect x="40" y="108" width="170" height="44" rx="8" fill="#FAEEDA" stroke="#854F0B" stroke-width="0.5"/>
+<text x="125" y="130" text-anchor="middle" dominant-baseline="central" font-size="13" font-weight="500" fill="#633806">① 预备完满 Parata？</text>
+<line x1="210" y1="130" x2="300" y2="130" stroke="#854F0B" stroke-width="1" marker-end="url(#arrow)"/>
+<text x="255" y="122" text-anchor="middle" font-size="11" fill="#854F0B">是</text>
+<rect x="300" y="108" width="180" height="44" rx="8" fill="#FAECE7" stroke="#993C1D" stroke-width="1"/>
+<text x="390" y="130" text-anchor="middle" dominant-baseline="central" font-size="13" font-weight="500" fill="#712B13">→ 完满（100级）</text>
+<line x1="125" y1="152" x2="125" y2="176" stroke="#854F0B" stroke-width="1" marker-end="url(#arrow)"/>
+<text x="137" y="166" font-size="11" fill="#854F0B">否</text>
+
+<!-- ② 附体中 -->
+<rect x="40" y="176" width="170" height="44" rx="8" fill="#FAEEDA" stroke="#854F0B" stroke-width="0.5"/>
+<text x="125" y="198" text-anchor="middle" dominant-baseline="central" font-size="13" font-weight="500" fill="#633806">② 附体中？</text>
+<line x1="210" y1="198" x2="300" y2="198" stroke="#854F0B" stroke-width="1" marker-end="url(#arrow)"/>
+<text x="255" y="190" text-anchor="middle" font-size="11" fill="#854F0B">是</text>
+<rect x="300" y="176" width="250" height="56" rx="8" fill="#E1F5EE" stroke="#0F6E56" stroke-width="0.5"/>
+<text x="425" y="198" text-anchor="middle" dominant-baseline="central" font-size="12" font-weight="500" fill="#085041">① 牺牲（92+ 且 Oblatio）</text>
+<text x="425" y="220" text-anchor="middle" dominant-baseline="central" font-size="11" fill="#085041">② 共融（剩1格/90+）③ 阴森收割</text>
+<line x1="125" y1="220" x2="125" y2="248" stroke="#854F0B" stroke-width="1" marker-end="url(#arrow)"/>
+<text x="137" y="238" font-size="11" fill="#854F0B">否</text>
+
+<!-- ③ 噬魂者/处刑者 -->
+<rect x="40" y="248" width="170" height="44" rx="8" fill="#FAEEDA" stroke="#854F0B" stroke-width="0.5"/>
+<text x="125" y="270" text-anchor="middle" dominant-baseline="central" font-size="13" font-weight="500" fill="#633806">③ 噬魂者/处刑者？</text>
+<line x1="210" y1="270" x2="300" y2="270" stroke="#854F0B" stroke-width="1" marker-end="url(#arrow)"/>
+<text x="255" y="262" text-anchor="middle" font-size="11" fill="#854F0B">是</text>
+<rect x="300" y="248" width="260" height="44" rx="8" fill="#EEEDFE" stroke="#534AB7" stroke-width="0.5"/>
+<text x="430" y="270" text-anchor="middle" dominant-baseline="central" font-size="12" font-weight="500" fill="#3C3489">→ Guillotine（处刑者版自动升级）</text>
+<line x1="125" y1="292" x2="125" y2="316" stroke="#854F0B" stroke-width="1" marker-end="url(#arrow)"/>
+<text x="137" y="308" font-size="11" fill="#854F0B">否</text>
+
+<!-- ④ 暴食可用（新增） -->
+<rect x="40" y="316" width="170" height="44" rx="8" fill="#FAEEDA" stroke="#854F0B" stroke-width="0.5"/>
+<text x="125" y="338" text-anchor="middle" dominant-baseline="central" font-size="12" font-weight="500" fill="#633806">④ 暴食（魂≥50·CD好）？</text>
+<line x1="210" y1="338" x2="300" y2="338" stroke="#854F0B" stroke-width="1" marker-end="url(#arrow)"/>
+<text x="255" y="330" text-anchor="middle" font-size="11" fill="#854F0B">是</text>
+<rect x="300" y="316" width="220" height="44" rx="8" fill="#EEEDFE" stroke="#534AB7" stroke-width="0.5"/>
+<text x="410" y="338" text-anchor="middle" dominant-baseline="central" font-size="13" font-weight="500" fill="#3C3489">→ 暴食（赠2层处刑者）</text>
+<line x1="125" y1="360" x2="125" y2="384" stroke="#854F0B" stroke-width="1" marker-end="url(#arrow)"/>
+<text x="137" y="376" font-size="11" fill="#854F0B">否</text>
+
+<!-- ⑤ 连招进行中 -->
+<rect x="40" y="384" width="170" height="44" rx="8" fill="#FAEEDA" stroke="#854F0B" stroke-width="0.5"/>
+<text x="125" y="406" text-anchor="middle" dominant-baseline="central" font-size="13" font-weight="500" fill="#633806">⑤ 连招进行中？</text>
+<line x1="210" y1="406" x2="300" y2="406" stroke="#854F0B" stroke-width="1" marker-end="url(#arrow)"/>
+<text x="255" y="398" text-anchor="middle" font-size="11" fill="#854F0B">是</text>
+<rect x="300" y="384" width="220" height="44" rx="8" fill="#E6F1FB" stroke="#185FA5" stroke-width="0.5"/>
+<text x="410" y="406" text-anchor="middle" dominant-baseline="central" font-size="12" font-weight="500" fill="#0C447C">推进：旋镰 → 噩梦镰</text>
+<line x1="125" y1="428" x2="125" y2="452" stroke="#854F0B" stroke-width="1" marker-end="url(#arrow)"/>
+<text x="137" y="444" font-size="11" fill="#854F0B">否</text>
+
+<!-- 线首整备 -->
+<rect x="40" y="452" width="210" height="72" rx="8" fill="#E6F1FB" stroke="#185FA5" stroke-width="0.5"/>
+<text x="145" y="474" text-anchor="middle" dominant-baseline="central" font-size="12" font-weight="500" fill="#0C447C">线首按序：死影（debuff&lt;30）</text>
+<text x="145" y="496" text-anchor="middle" dominant-baseline="central" font-size="12" fill="#0C447C">→ 魂镰（魂&lt;50 有充能）</text>
+<text x="145" y="518" text-anchor="middle" dominant-baseline="central" font-size="12" fill="#0C447C">→ 旋镰（起手）</text>
+
+<!-- 独立按键支线 -->
+<rect x="270" y="452" width="370" height="72" rx="10" fill="#FBEAF0" stroke="#993556" stroke-width="0.5"/>
+<text x="455" y="476" text-anchor="middle" dominant-baseline="central" font-size="12" font-weight="500" fill="#72243E">独立按键支线（死影·暴食·牺牲已进主键）</text>
+<text x="455" y="502" text-anchor="middle" dominant-baseline="central" font-size="11" fill="#72243E">阴森横扫 · 附体 · 秘环→丰收</text>
+</svg>
