@@ -335,17 +335,17 @@ public enum CustomComboPreset
     #endregion
     // ====================================================================================
     #region REAPER
-    // Currently unused: 3913, 3914, 3915, 3919, 3920, 3921, 3922, 3923, 3924, 3927, 3928, 3929, 3935, 3941, 3946
+    // Currently unused: 3915, 3919, 3920, 3921, 3922, 3923, 3924, 3927, 3928, 3929, 3935, 3941, 3946
 
-    [IconsCombo([RPR.InfernalSlice, UTL.ArrowLeft, RPR.WaxingSlice, UTL.ArrowLeft, RPR.Slice])]
-    [SectionCombo("Main Combos")]
-    [CustomComboInfo("Slice Combo", "Replace Infernal Slice with its combo chain.", RPR.JobID)]
-    ReaperSliceCombo = 3901,
+    [IconsCombo([RPR.InfernalSlice, UTL.ArrowLeft, RPR.WaxingSlice, UTL.ArrowLeft, RPR.Slice, UTL.Blank, RPR.Gibbet, UTL.ArrowLeft, RPR.Gallows])]
+    [SectionCombo("Single Target")]
+    [CustomComboInfo("Single Key Combo", "One-button ST chain: proc windows first (Perfectio/Enshroud/Soul Reaver), Gluttony when soul allows, finish line mid-combo, else Death's Design / Soul Slice at line start.", RPR.JobID)]
+    ReaperSingleKeyCombo = 3913,
 
-    [IconsCombo([RPR.NightmareScythe, UTL.ArrowLeft, RPR.SpinningScythe])]
-    [SectionCombo("Main Combos")]
-    [CustomComboInfo("Scythe Combo", "Replace Nightmare Scythe with its combo chain.", RPR.JobID)]
-    ReaperScytheCombo = 3902,
+    [IconsCombo([RPR.NightmareScythe, UTL.ArrowLeft, RPR.SpinningScythe, UTL.Blank, RPR.Guillotine])]
+    [SectionCombo("Area of Effect")]
+    [CustomComboInfo("AOE Single Key Combo", "One-button AOE chain: same priority as ST; Enshroud uses Guillotine, line is Spinning Scythe into Nightmare Scythe.", RPR.JobID)]
+    ReaperAoeSingleKeyCombo = 3914,
 
     [IconsCombo([RPR.Enshroud, UTL.ArrowLeft, RPR.Communio, UTL.Blank, RPR.Buffs.Enshrouded, UTL.Checkmark])]
     [SectionCombo("Enshroud")]

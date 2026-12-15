@@ -1,4 +1,4 @@
-﻿using Dalamud.Game.ClientState.JobGauge.Types;
+using Dalamud.Game.ClientState.JobGauge.Types;
 
 namespace XIVCombo.Combos;
 
@@ -84,7 +84,8 @@ internal static class RPR
     public static class Debuffs
     {
         public const ushort
-            Placeholder = 0; // 占位符
+            Placeholder = 0, // 占位符
+            DeathDesign = 2586; // 死影 Debuff（承伤+10%，30s 可延长至 60s）
     }
 
     /// <summary>解锁等级表：等级不够时不升级替换，避免低级号拿到高级技能</summary>
@@ -118,46 +119,161 @@ internal static class RPR
 }
 
 // ============================================================================
-// 【连招逻辑区】下面每个 class 对应配置里的一条开关（Preset）
-// Invoke：热键被查询时调用，按 上一击/连招计时/等级/Buff 决定返回哪个 ActionID
-// 返回原 actionID = 不替换；返回新 ID = 图标和实际释放都变成那个技能
+// 【连招逻辑区】单体一键（v3 流程）
+// 优先级：完满 > 附体期（牺牲→共融→虚⇄横交替）> 噬魂者/处刑者 > 暴食
+//        > 连招推进 > 线首（死影 → 魂切 → 切裂）
 // ============================================================================
-internal class ReaperSlice : CustomCombo
+internal class ReaperSingleKeyCombo : CustomCombo
 {
-    protected internal override CustomComboPreset Preset { get; } = CustomComboPreset.ReaperSliceCombo;
+    // 死影 Debuff 剩余低于该秒数时补死影（此时补延可吃满 60s 上限）
+    private const float DeathDesignRefreshThreshold = 30f;
+
+    // 热键入口：单体三连 + 噬魂者两技能 + 魂切
+    private static bool IsEntryAction(uint actionID)
+        => actionID is RPR.Slice or RPR.WaxingSlice or RPR.InfernalSlice
+            or RPR.Gibbet or RPR.Gallows or RPR.SoulSlice;
+
+    protected internal override CustomComboPreset Preset { get; } = CustomComboPreset.ReaperSingleKeyCombo;
 
     protected override ComboAction Invoke(uint actionID, uint lastComboMove, float comboTime, byte level)
     {
-        if (actionID == RPR.InfernalSlice)
+        if (!IsEntryAction(actionID))
+            return actionID;
+
+        var gauge = GetJobGauge<RPRGauge>();
+
+        // —— ① 预备完满 → 完满（游戏侧 Communio→Perfectio 自动变换）——
+        if (HasEffect(RPR.Buffs.PerfectioParata))
+            return OriginalHook(RPR.Communio);
+
+        // —— ② 附体期 ——
+        if (HasEffect(RPR.Buffs.Enshrouded))
+        {
+            // 牺牲优先：共融会终结附体，之后 Oblatio 不再生效
+            if (level >= RPR.Levels.Sacrificium &&
+                HasEffect(RPR.Buffs.Oblatio) && IsCooldownUsable(RPR.Sacrificium))
+                return OriginalHook(RPR.Gluttony); // 游戏侧：暴食 → 牺牲
+
+            // 最后一格 Lemure Shroud → 共融收尾
+            if (level >= RPR.Levels.Communio && gauge.LemureShroud <= 1)
+                return OriginalHook(RPR.Communio);
+
+            // 虚⇄横交替：有强化横收割→横收割，否则虚收割
+            if (HasEffect(RPR.Buffs.EnhancedCrossReaping))
+                return OriginalHook(RPR.CrossReaping);
+
+            return OriginalHook(RPR.VoidReaping);
+        }
+
+        // —— ③ 噬魂者/处刑者（OriginalHook 自动升级处刑者版）——
+        if (level >= RPR.Levels.SoulReaver &&
+            (HasEffect(RPR.Buffs.SoulReaver) || HasEffect(RPR.Buffs.Executioner)))
+        {
+            if (HasEffect(RPR.Buffs.EnhancedGibbet))
+                return OriginalHook(RPR.Gibbet);
+
+            if (HasEffect(RPR.Buffs.EnhancedGallows))
+                return OriginalHook(RPR.Gallows);
+
+            return OriginalHook(RPR.Gibbet); // 无强化默认断头台
+        }
+
+        // —— ④ 暴食：魂槽足够且 CD 就绪（赠 2 层处刑者，下一按自动回到 ③）——
+        if (level >= RPR.Levels.Gluttony && gauge.Soul >= 50 &&
+            HasTarget() && TargetIsEnemy() && IsCooldownUsable(RPR.Gluttony))
+            return OriginalHook(RPR.Gluttony);
+
+        // —— ⑤ 连招中途先打完当前线 ——
+        if (comboTime > 0)
         {
             if (lastComboMove == RPR.WaxingSlice && level >= RPR.Levels.InfernalSlice)
                 return RPR.InfernalSlice;
 
             if (lastComboMove == RPR.Slice && level >= RPR.Levels.WaxingSlice)
                 return RPR.WaxingSlice;
-
-            return RPR.Slice;
         }
 
-        return actionID;
+        // —— ⑥ 线首按序：死影 → 魂切 → 切裂 ——
+        if (HasTarget() && TargetIsEnemy())
+        {
+            var design = FindTargetEffect(RPR.Debuffs.DeathDesign);
+            if (design is null || design.RemainingTime < DeathDesignRefreshThreshold)
+                return RPR.ShadowOfDeath;
+        }
+
+        if (level >= RPR.Levels.SoulSlice && gauge.Soul < 50 && GetRemainingCharges(RPR.SoulSlice) > 0)
+            return RPR.SoulSlice;
+
+        return RPR.Slice;
     }
 }
 
-internal class ReaperScythe : CustomCombo
+// ============================================================================
+// 【连招逻辑区】AOE 单键（与单体同构，差异仅在：
+// 附体期收尾 Guillotine→阴森收割；噬魂者用 Guillotine；连招为旋镰两连）
+// ============================================================================
+internal class ReaperAoeSingleKeyCombo : CustomCombo
 {
-    protected internal override CustomComboPreset Preset { get; } = CustomComboPreset.ReaperScytheCombo;
+    private const float DeathDesignRefreshThreshold = 30f;
+
+    // 热键入口：AOE 两连 + Guillotine + 魂镰
+    private static bool IsEntryAction(uint actionID)
+        => actionID is RPR.SpinningScythe or RPR.NightmareScythe
+            or RPR.Guillotine or RPR.SoulScythe;
+
+    protected internal override CustomComboPreset Preset { get; } = CustomComboPreset.ReaperAoeSingleKeyCombo;
 
     protected override ComboAction Invoke(uint actionID, uint lastComboMove, float comboTime, byte level)
     {
-        if (actionID == RPR.NightmareScythe)
-        {
-            if (lastComboMove == RPR.SpinningScythe && level >= RPR.Levels.NightmareScythe)
-                return RPR.NightmareScythe;
+        if (!IsEntryAction(actionID))
+            return actionID;
 
-            return RPR.SpinningScythe;
+        var gauge = GetJobGauge<RPRGauge>();
+
+        // —— ① 预备完满 → 完满 ——
+        if (HasEffect(RPR.Buffs.PerfectioParata))
+            return OriginalHook(RPR.Communio);
+
+        // —— ② 附体期 ——
+        if (HasEffect(RPR.Buffs.Enshrouded))
+        {
+            if (level >= RPR.Levels.Sacrificium &&
+                HasEffect(RPR.Buffs.Oblatio) && IsCooldownUsable(RPR.Sacrificium))
+                return OriginalHook(RPR.Gluttony); // 游戏侧：暴食 → 牺牲
+
+            if (level >= RPR.Levels.Communio && gauge.LemureShroud <= 1)
+                return OriginalHook(RPR.Communio);
+
+            // 游戏侧：Guillotine → 阴森收割
+            return OriginalHook(RPR.Guillotine);
         }
 
-        return actionID;
+        // —— ③ 噬魂者/处刑者 → Guillotine（处刑者版自动升级）——
+        if (level >= RPR.Levels.SoulReaver &&
+            (HasEffect(RPR.Buffs.SoulReaver) || HasEffect(RPR.Buffs.Executioner)))
+            return OriginalHook(RPR.Guillotine);
+
+        // —— ④ 暴食 ——
+        if (level >= RPR.Levels.Gluttony && gauge.Soul >= 50 &&
+            HasTarget() && TargetIsEnemy() && IsCooldownUsable(RPR.Gluttony))
+            return OriginalHook(RPR.Gluttony);
+
+        // —— ⑤ 连招中途先打完当前线 ——
+        if (comboTime > 0 && lastComboMove == RPR.SpinningScythe && level >= RPR.Levels.NightmareScythe)
+            return RPR.NightmareScythe;
+
+        // —— ⑥ 线首按序：死影 → 魂镰 → 旋镰 ——
+        if (HasTarget() && TargetIsEnemy())
+        {
+            var design = FindTargetEffect(RPR.Debuffs.DeathDesign);
+            if (design is null || design.RemainingTime < DeathDesignRefreshThreshold)
+                return RPR.ShadowOfDeath;
+        }
+
+        if (level >= RPR.Levels.SoulScythe && gauge.Soul < 50 && GetRemainingCharges(RPR.SoulScythe) > 0)
+            return RPR.SoulScythe;
+
+        return RPR.SpinningScythe;
     }
 }
 
