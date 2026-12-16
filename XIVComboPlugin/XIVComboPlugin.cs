@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 
 using Dalamud.Game;
 using Dalamud.Game.Command;
@@ -21,6 +21,7 @@ public sealed class XIVCombo : IDalamudPlugin
 	public readonly WindowSystem windowSystem;
 	public readonly ConfigWindow configWindow;
 	public readonly OneTimeModal oneTimeModal;
+	private readonly PositionalHintOverlay positionalHintOverlay;
 
 	/// <summary>
 	/// Initializes a new instance of the <see cref="XIVComboPlugin"/> class.
@@ -44,12 +45,14 @@ public sealed class XIVCombo : IDalamudPlugin
 
 		this.configWindow = new(this);
 		this.oneTimeModal = new(this);
+		this.positionalHintOverlay = new();
 		this.windowSystem = new("XIVCombo");
 		this.windowSystem.AddWindow(this.configWindow);
 		this.windowSystem.AddWindow(this.oneTimeModal);
 
 		Service.Interface.UiBuilder.OpenConfigUi += this.OnOpenConfigUi;
 		Service.Interface.UiBuilder.Draw += this.windowSystem.Draw;
+		Service.Interface.UiBuilder.Draw += this.positionalHintOverlay.Draw;
 
 		if (Service.Configuration.OneTimePopUp) this.oneTimeModal.IsOpen = true;
 
@@ -69,6 +72,7 @@ public sealed class XIVCombo : IDalamudPlugin
 
 		Service.Interface.UiBuilder.OpenConfigUi -= this.OnOpenConfigUi;
 		Service.Interface.UiBuilder.Draw -= this.windowSystem.Draw;
+		Service.Interface.UiBuilder.Draw -= this.positionalHintOverlay.Draw;
 
 		Service.IconReplacer?.Dispose();
 		Service.ComboCache?.Dispose();

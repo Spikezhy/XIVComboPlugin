@@ -25,6 +25,8 @@ internal readonly struct ComboTint
 /// <code>return OriginalHook(SAM.Hakaze);</code>
 /// or:
 /// <code>return (OriginalHook(SAM.Hakaze), this.Tint);</code>
+/// Display-only icon override (positional arrows) uses the full constructor /
+/// <see cref="WithDisplay"/> so execution keeps the real action ID.
 /// </summary>
 internal readonly struct ComboAction
 {
@@ -34,15 +36,26 @@ internal readonly struct ComboAction
     /// <summary>Gets the optional hotbar icon tint, or null for no tint.</summary>
     public readonly ComboTint? Tint;
 
-    private ComboAction(uint actionID, ComboTint? tint)
+    /// <summary>
+    /// Gets an optional display-only icon ID (e.g. game icon 66301 = ←).
+    /// 0 = no override. Does not affect which action is executed.
+    /// </summary>
+    public readonly uint DisplayIcon;
+
+    private ComboAction(uint actionID, ComboTint? tint, uint displayIcon)
     {
         ActionID = actionID;
         Tint = tint;
+        DisplayIcon = displayIcon;
     }
 
     public static implicit operator ComboAction(uint actionID)
-        => new(actionID, null);
+        => new(actionID, null, 0);
 
     public static implicit operator ComboAction((uint actionID, ComboTint? tint) tuple)
-        => new(tuple.actionID, tuple.tint);
+        => new(tuple.actionID, tuple.tint, 0);
+
+    /// <summary>Creates an action with a display-only icon override.</summary>
+    public static ComboAction WithDisplay(uint actionID, ComboTint? tint, uint displayIcon)
+        => new(actionID, tint, displayIcon);
 }

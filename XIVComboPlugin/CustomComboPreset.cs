@@ -96,6 +96,11 @@ public enum CustomComboPreset
     // ====================================================================================
     #region ADV
 
+    [SectionCombo("General Features")]
+    [IconsCombo([UTL.ArrowLeft, UTL.Blank, UTL.ArrowDown])]
+    [CustomComboInfo("Positional Hint", "Show ←/↓ on hotbar during positional windows (flank/rear) and tint green when correct, orange when wrong. Applies to all jobs with positionals when their combo is active.", ADV.JobID)]
+    PositionalHintFeature = 1001,
+
     #endregion
     // ====================================================================================
     #region ASTROLOGIAN

@@ -72,11 +72,13 @@ internal abstract partial class CustomCombo
     /// <param name="comboTime">Combo timer.</param>
     /// <param name="newActionID">Replacement action ID.</param>
     /// <param name="tint">Optional hotbar icon tint when combo is active.</param>
+    /// <param name="displayIcon">Optional display-only icon override (0 = none).</param>
     /// <returns>True if the action has changed, otherwise false.</returns>
-    public bool TryInvoke(uint actionID, byte level, uint lastComboMove, float comboTime, out uint newActionID, out ComboTint? tint)
+    public bool TryInvoke(uint actionID, byte level, uint lastComboMove, float comboTime, out uint newActionID, out ComboTint? tint, out uint displayIcon)
     {
         newActionID = 0;
         tint = null;
+        displayIcon = 0;
 
         if (!IsEnabled(this.Preset) || !Service.Configuration.EnablePlugin)
             return false;
@@ -100,6 +102,7 @@ internal abstract partial class CustomCombo
 
         newActionID = result.ActionID;
         tint = result.Tint;
+        displayIcon = result.DisplayIcon;
         return true;
     }
 
@@ -452,5 +455,122 @@ internal abstract partial class CustomCombo
             return false;
 
         return true;
+    }
+}
+
+/// <summary>
+/// Positional helpers shared by every job: relative bearing to the target and
+/// the generic "position hint" used by <see cref="CustomComboPreset.PositionalHintFeature"/>.
+/// </summary>
+internal abstract partial class CustomCombo
+{
+    /// <summary>Player bearing relative to the current target.</summary>
+    protected enum RelativePosition
+    {
+        /// <summary>In the front cone — no positional bonus.</summary>
+        Front,
+
+        /// <summary>On the flank — side positionals.</summary>
+        Flank,
+
+        /// <summary>Behind the target — rear positionals.</summary>
+        Rear,
+    }
+
+    /// <summary>What position a skill requires for its positional bonus.</summary>
+    protected enum PositionalType
+    {
+        /// <summary>Skill has no positional requirement.</summary>
+        None,
+
+        /// <summary>Requires flank (侧身).</summary>
+        Flank,
+
+        /// <summary>Requires rear (背身).</summary>
+        Rear,
+
+        /// <summary>Flank or rear both work (侧或背).</summary>
+        FlankOrRear,
+    }
+
+    // Game icon IDs used as positional requirement indicators (see IconsComboAttribute).
+    private const uint IconArrowLeft = 66301; // ← flank
+    private const uint IconArrowDown = 66304; // ↓ rear
+
+    // Default correctness tints (0xAARRGGBB). Alpha = intensity.
+    private const uint TintCorrect = 0xB000CC00;   // green
+    private const uint TintIncorrect = 0xB0FF8800;  // orange
+
+    /// <summary>
+    /// Front / flank / rear bearing to the current target, based on player rotation.
+    /// Front cone ≈ ±40°, rear cone ≈ ±40° around 180°, flank is everything else.
+    /// </summary>
+    protected static RelativePosition GetRelativePosition()
+    {
+        var player = LocalPlayer;
+        var target = CurrentTarget;
+        if (player is null || target is null)
+            return RelativePosition.Front;
+
+        // FFXIV horizontal plane: X east, Z south; Y is height.
+        var dx = target.Position.X - player.Position.X;
+        var dz = target.Position.Z - player.Position.Z;
+        if (dx * dx + dz * dz < 0.0001f)
+            return RelativePosition.Front;
+
+        var angleToTarget = Math.Atan2(dx, dz);
+        var diff = angleToTarget - player.Rotation;
+
+        // Normalize to [-π, π]
+        while (diff > Math.PI)
+            diff -= 2 * Math.PI;
+        while (diff < -Math.PI)
+            diff += 2 * Math.PI;
+
+        var abs = Math.Abs(diff);
+        const double frontCone = Math.PI * 40.0 / 180.0; // ±40°
+        const double rearCone = Math.PI * 140.0 / 180.0; // ±140° from front = rear band
+
+        if (abs <= frontCone)
+            return RelativePosition.Front;
+        if (abs >= rearCone)
+            return RelativePosition.Rear;
+        return RelativePosition.Flank;
+    }
+
+    /// <summary>
+    /// Wraps a cast action with the global positional hint (when the feature is on):
+    /// display arrow for the required position + green/orange tint for correctness.
+    /// When the feature is off, returns the action unchanged (no tint / no arrow).
+    /// </summary>
+    protected static ComboAction WithPositionalHint(uint castAction, PositionalType requirement)
+    {
+        if (requirement == PositionalType.None ||
+            !IsEnabled(CustomComboPreset.PositionalHintFeature))
+        {
+            return castAction;
+        }
+
+        var pos = GetRelativePosition();
+        var correct = requirement switch
+        {
+            PositionalType.Flank => pos == RelativePosition.Flank,
+            PositionalType.Rear => pos == RelativePosition.Rear,
+            PositionalType.FlankOrRear => pos is RelativePosition.Flank or RelativePosition.Rear,
+            _ => true,
+        };
+
+        // Arrow shows the requirement of the skill we will cast:
+        // FlankOrRear follows current bearing (rear → ↓, otherwise ←).
+        var arrow = requirement switch
+        {
+            PositionalType.Flank => IconArrowLeft,
+            PositionalType.Rear => IconArrowDown,
+            PositionalType.FlankOrRear => pos == RelativePosition.Rear ? IconArrowDown : IconArrowLeft,
+            _ => 0u,
+        };
+
+        var tint = new ComboTint(correct ? TintCorrect : TintIncorrect, null);
+        return ComboAction.WithDisplay(castAction, tint, arrow);
     }
 }

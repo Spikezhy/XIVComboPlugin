@@ -174,8 +174,13 @@ internal class ViperSingleKeyCombo : CustomCombo
 
             if (lastComboMove == VPR.HuntersSting && level >= VPR.Levels.Single3rdCombo)
             {
-                // 方案 A：固定侧面版，站位由玩家自己走
-                return VPR.FlankstingStrike;
+                // 方案 A：按站位返回对应技能；站位提示开启时附加箭头+绿橙着色
+                var pos = GetRelativePosition();
+                var skill = pos == RelativePosition.Rear ? VPR.HindstingStrike : VPR.FlankstingStrike;
+                return WithPositionalHint(skill, PositionalType.FlankOrRear);
+
+                // 方案 B（备用）：固定侧面版
+                // return VPR.FlankstingStrike;
             }
 
             // 夺牙线：夺牙 → 迅皮刺 → 三段（站位）
@@ -184,7 +189,9 @@ internal class ViperSingleKeyCombo : CustomCombo
 
             if (lastComboMove == VPR.SwiftskinsSting && level >= VPR.Levels.Single3rdCombo)
             {
-                return VPR.FlanksbaneFang;
+                var pos = GetRelativePosition();
+                var skill = pos == RelativePosition.Rear ? VPR.HindsbaneFang : VPR.FlanksbaneFang;
+                return WithPositionalHint(skill, PositionalType.FlankOrRear);
             }
         }
 

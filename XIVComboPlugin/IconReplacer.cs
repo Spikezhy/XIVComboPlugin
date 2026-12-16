@@ -61,6 +61,12 @@ internal sealed partial class IconReplacer : IDisposable
     private readonly Hook<GetIconDelegate> getIconHook;
     private readonly Dictionary<uint, ComboTint> activeIconColors = new();
 
+    /// <summary>Display-only icon overrides (positional arrows) keyed by hotbar action ID.</summary>
+    private readonly Dictionary<uint, uint> activeDisplayIcons = new();
+
+    /// <summary>Gets a snapshot of active display-icon overrides for the overlay renderer.</summary>
+    internal IReadOnlyDictionary<uint, uint> ActiveDisplayIcons => this.activeDisplayIcons;
+
     // Tracks currently tinted (addonName, slotIndex) pairs — the addon name covers both the
     // regular hotbars and the controller cross hotbars. The game dims unusable actions by
     // writing the icon image node's multiply channels itself, so for each slot we remember the
@@ -149,19 +155,26 @@ internal sealed partial class IconReplacer : IDisposable
 
             foreach (var combo in this.customCombos)
             {
-                if (combo.TryInvoke(actionID, level, lastComboMove, comboTime, out var newActionID, out var tint))
+                if (combo.TryInvoke(actionID, level, lastComboMove, comboTime, out var newActionID, out var tint, out var displayIcon))
                 {
                     // Colors are 0xAARRGGBB; a zero alpha means no tint.
                     if (tint.HasValue && (tint.Value.Color >> 24) != 0)
                         this.activeIconColors[actionID] = tint.Value;
                     else
                         this.activeIconColors.Remove(actionID);
+
+                    if (displayIcon != 0)
+                        this.activeDisplayIcons[actionID] = displayIcon;
+                    else
+                        this.activeDisplayIcons.Remove(actionID);
+
                     return newActionID;
                 }
             }
 
-            // No combo active for this action — clear any stale color.
+            // No combo active for this action — clear any stale color / display icon.
             this.activeIconColors.Remove(actionID);
+            this.activeDisplayIcons.Remove(actionID);
             return this.OriginalHook(actionID);
         }
         catch (Exception ex)
@@ -311,6 +324,7 @@ internal sealed partial class IconReplacer : IDisposable
 
         this.tintedSlots.Clear();
         this.activeIconColors.Clear();
+        this.activeDisplayIcons.Clear();
     }
 
     // Affine colorize model — per channel the game renders: out = in * multiply/100 + add.
