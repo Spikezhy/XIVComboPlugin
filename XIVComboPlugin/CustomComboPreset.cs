@@ -462,15 +462,15 @@ public enum CustomComboPreset
     // ====================================================================================
     #region VIPER
 
-    [SectionCombo("Standard Combos")]
-    [IconsCombo([VPR.SteelFangs, VPR.ReavingFangs, UTL.ArrowLeft, VPR.DeathRattle, UTL.Blank, VPR.SteelMaw, VPR.ReavingMaw, UTL.ArrowLeft, VPR.LastLash])]
-    [CustomComboInfo("Serpent's Fang Feature", "Replace Steel Fangs, Reaving Fangs, Steel Maw, and Reaving Maw with Serpent's Tail after finishing a combo.", VPR.JobID)]
-    ViperSteelTailFeature = 4101,
+    [IconsCombo([VPR.FirstGeneration, VPR.FirstLegacy, VPR.SecondGeneration, VPR.SecondLegacy, VPR.ThirdGeneration, VPR.ThirdLegacy, VPR.FourthGeneration, VPR.FourthLegacy, UTL.Blank, VPR.DeathRattle, UTL.Blank, VPR.HuntersSting, VPR.FlankstingStrike, UTL.ArrowLeft, VPR.SteelFangs])]
+    [SectionCombo("Single Target")]
+    [CustomComboInfo("Single Key Combo", "One-button ST: Reawaken walks Generation→Legacy; finish current line mid-combo; Serpent's Tail Death Rattle; else pick Steel/Reaving by Honed buff remaining.", VPR.JobID)]
+    ViperSingleKeyCombo = 4110,
 
-    [SectionCombo("Reawaken")]
-    [IconsCombo([VPR.FirstGeneration, VPR.FirstLegacy, VPR.SecondGeneration, VPR.SecondLegacy, VPR.ThirdGeneration, VPR.ThirdLegacy, VPR.FourthGeneration, VPR.FourthLegacy, UTL.Blank])]
-    [CustomComboInfo("Generation Legacy Feature", "Replace the Generation skills with their respective Legacies.", VPR.JobID)]
-    ViperGenerationLegaciesFeature = 4105,
+    [IconsCombo([VPR.FirstGeneration, VPR.FirstLegacy, VPR.SecondGeneration, VPR.SecondLegacy, UTL.Blank, VPR.LastLash, UTL.Blank, VPR.HuntersBite, VPR.JaggedMaw, UTL.ArrowLeft, VPR.SteelMaw])]
+    [SectionCombo("Area of Effect")]
+    [CustomComboInfo("AOE Single Key Combo", "One-button AOE: same priority as ST; line is Steel/Reaving Maw; Serpent's Tail Last Lash.", VPR.JobID)]
+    ViperAoeSingleKeyCombo = 4111,
 
     #endregion
     // ====================================================================================
