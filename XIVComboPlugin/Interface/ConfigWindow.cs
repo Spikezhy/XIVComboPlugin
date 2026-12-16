@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
@@ -156,16 +156,10 @@ public class ConfigWindow : Window
                             {
                                 if (ImGui.BeginTable("TabButtonsTable", 1, ImGuiTableFlags.None, new System.Numerics.Vector2(36f * scale, 36f * scale), 4f * scale))
                                 {
-                                    if ((Service.Configuration.CurrentJobTab == "Adventurer"
-                                        || Service.Configuration.CurrentJobTab == "Disciples of the Land"
-                                        || Service.Configuration.CurrentJobTab == "Sage"))
-                                    {
-                                        Service.Configuration.CurrentJobTab = "Paladin";
-                                    }
-
                                     foreach (var jobName in this.groupedPresets.Keys)
                                     {
-                                        if (jobName is not "Adventurer" and not "Disciples of the Land" and not "Sage")
+                                        // Adventurer（通用功能）与其他职业一样显示
+                                        if (jobName is not "Disciples of the Land" and not "Sage")
                                         {
                                             ImGui.TableNextRow();
                                             ImGui.TableNextColumn();
@@ -227,7 +221,8 @@ public class ConfigWindow : Window
 
 							#endregion
 
-							if (Service.Configuration.CurrentJobTab != "Adventurer" && Service.Configuration.CurrentJobTab != "Disciples of the Land" && Service.Configuration.CurrentJobTab != "Sage")
+							// Adventurer 也绘制内容（通用功能开关）
+							if (Service.Configuration.CurrentJobTab != "Disciples of the Land" && Service.Configuration.CurrentJobTab != "Sage")
 							{
 								ImGui.BeginChild("scrolling", new Vector2(0, -1), true);
 

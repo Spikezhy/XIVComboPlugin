@@ -140,10 +140,14 @@ internal static class VPR
 // 【连招逻辑区】VPR 仅保留单体 / AoE 一键（旧的蛇尾替换、世代遗产 Feature 已并入）
 //
 // 一键优先级（单体 / AoE 同构）：
-//   1. 再醒中 → 世代→遗产顺序（再醒键本身独立，不并入一键）
+//   1. 再醒中 → 世代→遗产（交给游戏 OriginalHook 解析，避免 lastComboMove 不记录世代）
 //   2. 蛇尾追击就绪 → 死亡响尾 / 最后一击
-//   3. 连招中途 → 打完当前线
+//   3. 连招中途 → 按 lastComboMove 用 OriginalHook 推进（配对以游戏为准）
 //   4. 断连/起手 → 按磨钢/磨夺剩余时间选线（阈值 15s）
+//
+// 官方配对（job guide ※）：
+//   钢牙 → 猎人刺 → 侧面刺击(侧)/后刺击(背)
+//   夺牙 → 迅皮刺 → 侧面破牙(侧)/后破牙(背)
 // ============================================================================
 internal class ViperSingleKeyCombo : CustomCombo
 {
@@ -157,77 +161,60 @@ internal class ViperSingleKeyCombo : CustomCombo
         if (actionID != VPR.SteelFangs && actionID != VPR.ReavingFangs)
             return actionID;
 
-        // —— ① 再醒：世代→遗产顺序（再醒键独立，此处只串连招段）——
+        // —— ① 再醒：世代→遗产由游戏 hook 推进；遗产就绪时叠在一键上 ——
         if (HasEffect(VPR.Buffs.Reawakened))
-            return InvokeReawakenSequence(lastComboMove, level);
+        {
+            if (level >= VPR.Levels.Legacies)
+            {
+                var tail = OriginalHook(VPR.SerpentsTail);
+                if (tail is VPR.FirstLegacy or VPR.SecondLegacy or VPR.ThirdLegacy or VPR.FourthLegacy)
+                    return tail;
+            }
+
+            // 游戏侧再醒会把连招键变成世代序列；勿用 lastComboMove 自己推（不记录世代）
+            return OriginalHook(actionID);
+        }
 
         // —— ② 蛇尾追击：死亡响尾 ——
         if (OriginalHook(VPR.SerpentsTail) == VPR.DeathRattle && CanUseAction(VPR.DeathRattle))
             return VPR.DeathRattle;
 
-        // —— ③ 连招中途先打完当前线 ——
+        // —— ③ 连招中途：交给游戏按当前 lastComboMove 解析下一击 ——
         if (comboTime > 0)
         {
             // 钢牙线：钢牙 → 猎人刺 → 三段（站位）
             if (lastComboMove == VPR.SteelFangs && level >= VPR.Levels.HuntersSting)
-                return VPR.HuntersSting;
+                return OriginalHook(VPR.SteelFangs);
 
             if (lastComboMove == VPR.HuntersSting && level >= VPR.Levels.Single3rdCombo)
             {
-                // 方案 A：按站位返回对应技能；站位提示开启时附加箭头+绿橙着色
-                var pos = GetRelativePosition();
-                var skill = pos == RelativePosition.Rear ? VPR.HindstingStrike : VPR.FlankstingStrike;
+                // 游戏按站位给出侧面刺击 / 后刺击
+                var skill = OriginalHook(VPR.SteelFangs);
+                if (skill is not (VPR.FlankstingStrike or VPR.HindstingStrike))
+                    skill = GetRelativePosition() == RelativePosition.Rear
+                        ? VPR.HindstingStrike
+                        : VPR.FlankstingStrike;
                 return WithPositionalHint(skill, PositionalType.FlankOrRear);
-
-                // 方案 B（备用）：固定侧面版
-                // return VPR.FlankstingStrike;
             }
 
             // 夺牙线：夺牙 → 迅皮刺 → 三段（站位）
             if (lastComboMove == VPR.ReavingFangs && level >= VPR.Levels.SwiftskinsSting)
-                return VPR.SwiftskinsSting;
+                return OriginalHook(VPR.ReavingFangs);
 
             if (lastComboMove == VPR.SwiftskinsSting && level >= VPR.Levels.Single3rdCombo)
             {
-                var pos = GetRelativePosition();
-                var skill = pos == RelativePosition.Rear ? VPR.HindsbaneFang : VPR.FlanksbaneFang;
+                // 官方：迅皮刺 → 侧面破牙(侧) / 后破牙(背)
+                var skill = OriginalHook(VPR.ReavingFangs);
+                if (skill is not (VPR.FlanksbaneFang or VPR.HindsbaneFang))
+                    skill = GetRelativePosition() == RelativePosition.Rear
+                        ? VPR.HindsbaneFang
+                        : VPR.FlanksbaneFang;
                 return WithPositionalHint(skill, PositionalType.FlankOrRear);
             }
         }
 
         // —— ④ 起手/断连：按磨钢/磨夺剩余时间选线 ——
         return OriginalHook(SelectStarterPath(level));
-    }
-
-    /// <summary>
-    /// 再醒段：遗产就绪则出遗产，否则按 lastComboMove 推进世代。
-    /// 若游戏侧世代不写入 lastComboMove，需改用量谱/状态追踪（待游戏内验证）。
-    /// </summary>
-    private static uint InvokeReawakenSequence(uint lastComboMove, byte level)
-    {
-        // 遗产优先（蛇尾 hook 变成对应遗产时）
-        if (level >= VPR.Levels.Legacies)
-        {
-            var tail = OriginalHook(VPR.SerpentsTail);
-            if (tail is VPR.FirstLegacy or VPR.SecondLegacy or VPR.ThirdLegacy or VPR.FourthLegacy)
-                return tail;
-        }
-
-        // 世代推进（含刚消费完遗产的推进）
-        if (lastComboMove is VPR.FirstGeneration or VPR.FirstLegacy)
-            return VPR.SecondGeneration;
-
-        if (lastComboMove is VPR.SecondGeneration or VPR.SecondLegacy)
-            return VPR.ThirdGeneration;
-
-        if (lastComboMove is VPR.ThirdGeneration or VPR.ThirdLegacy)
-            return VPR.FourthGeneration;
-
-        if (lastComboMove is VPR.FourthGeneration or VPR.FourthLegacy)
-            return level >= VPR.Levels.Ouroboros ? VPR.Ouroboros : VPR.FirstGeneration;
-
-        // 再醒刚开始 / lastComboMove 未记录世代 → 第一世代
-        return VPR.FirstGeneration;
     }
 
     /// <summary>
@@ -278,9 +265,18 @@ internal class ViperAoeSingleKeyCombo : CustomCombo
         if (actionID != VPR.SteelMaw && actionID != VPR.ReavingMaw)
             return actionID;
 
-        // —— ① 再醒：与单体共用世代→遗产顺序 ——
+        // —— ① 再醒：与单体相同，交给游戏 hook ——
         if (HasEffect(VPR.Buffs.Reawakened))
-            return InvokeReawakenSequence(lastComboMove, level);
+        {
+            if (level >= VPR.Levels.Legacies)
+            {
+                var tail = OriginalHook(VPR.SerpentsTail);
+                if (tail is VPR.FirstLegacy or VPR.SecondLegacy or VPR.ThirdLegacy or VPR.FourthLegacy)
+                    return tail;
+            }
+
+            return OriginalHook(actionID);
+        }
 
         // —— ② 蛇尾追击：最后一击 ——
         if (OriginalHook(VPR.SerpentsTail) == VPR.LastLash && CanUseAction(VPR.LastLash))
@@ -291,45 +287,21 @@ internal class ViperAoeSingleKeyCombo : CustomCombo
         {
             // 钢口线：钢口 → 猎人咬 → 锯齿口
             if (lastComboMove == VPR.SteelMaw && level >= VPR.Levels.HuntersBite)
-                return VPR.HuntersBite;
+                return OriginalHook(VPR.SteelMaw);
 
             if (lastComboMove == VPR.HuntersBite && level >= VPR.Levels.AoE3rdCombo)
-                return VPR.JaggedMaw;
+                return OriginalHook(VPR.SteelMaw);
 
             // 夺口线：夺口 → 迅皮咬 → 血口
             if (lastComboMove == VPR.ReavingMaw && level >= VPR.Levels.SwiftskinsBite)
-                return VPR.SwiftskinsBite;
+                return OriginalHook(VPR.ReavingMaw);
 
             if (lastComboMove == VPR.SwiftskinsBite && level >= VPR.Levels.AoE3rdCombo)
-                return VPR.BloodiedMaw;
+                return OriginalHook(VPR.ReavingMaw);
         }
 
         // —— ④ 起手/断连：选线（与单体同一套磨钢/磨夺逻辑）——
         return OriginalHook(SelectStarterPath(level));
-    }
-
-    private static uint InvokeReawakenSequence(uint lastComboMove, byte level)
-    {
-        if (level >= VPR.Levels.Legacies)
-        {
-            var tail = OriginalHook(VPR.SerpentsTail);
-            if (tail is VPR.FirstLegacy or VPR.SecondLegacy or VPR.ThirdLegacy or VPR.FourthLegacy)
-                return tail;
-        }
-
-        if (lastComboMove is VPR.FirstGeneration or VPR.FirstLegacy)
-            return VPR.SecondGeneration;
-
-        if (lastComboMove is VPR.SecondGeneration or VPR.SecondLegacy)
-            return VPR.ThirdGeneration;
-
-        if (lastComboMove is VPR.ThirdGeneration or VPR.ThirdLegacy)
-            return VPR.FourthGeneration;
-
-        if (lastComboMove is VPR.FourthGeneration or VPR.FourthLegacy)
-            return level >= VPR.Levels.Ouroboros ? VPR.Ouroboros : VPR.FirstGeneration;
-
-        return VPR.FirstGeneration;
     }
 
     private static uint SelectStarterPath(byte level)
