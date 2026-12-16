@@ -1,3 +1,4 @@
+using System;
 using System.Collections;
 using Dalamud.Game.ClientState.JobGauge.Enums;
 using Dalamud.Game.ClientState.JobGauge.Types;
@@ -137,23 +138,76 @@ internal static class VPR
 }
 
 // ============================================================================
-// 【连招逻辑区】VPR 仅保留单体 / AoE 一键（旧的蛇尾替换、世代遗产 Feature 已并入）
+// 【连招逻辑区】VPR 仅保留单体 / AoE 一键
 //
 // 一键优先级（单体 / AoE 同构）：
-//   1. 再醒中 → 世代→遗产（交给游戏 OriginalHook 解析，避免 lastComboMove 不记录世代）
+//   1. 再醒中 → 世代→遗产（静态步骤推进；lastComboMove 不记录世代）
 //   2. 蛇尾追击就绪 → 死亡响尾 / 最后一击
-//   3. 连招中途 → 按 lastComboMove 用 OriginalHook 推进（配对以游戏为准）
-//   4. 断连/起手 → 按磨钢/磨夺剩余时间选线（阈值 15s）
+//   3. 连招中途 → 按 lastComboMove 推进；三段优先信游戏 OriginalHook
+//   4. 断连/起手 → 按量谱高亮（磨钢=左/钢牙，磨夺=右/夺牙）选线
 //
-// 官方配对（job guide ※）：
-//   钢牙 → 猎人刺 → 侧面刺击(侧)/后刺击(背)
-//   夺牙 → 迅皮刺 → 侧面破牙(侧)/后破牙(背)
+// 实测配对（关一键后游戏显示为准）：
+//   钢牙 → 猎人刺 → 侧面破牙(侧) / 后破牙(背)
+//   夺牙 → 迅皮刺 → 侧面刺击(侧) / 后刺击(背)
 // ============================================================================
+
+/// <summary>再醒世代进度（ST/AoE 共用；游戏 lastComboMove 不记录世代）。</summary>
+internal static class VprReawakenProgress
+{
+    private static bool active;
+    private static int step; // 0=一世代 … 3=四世代 4=衔尾蛇
+    private static uint lastShown;
+
+    public static void Reset() => (active, step, lastShown) = (false, 0, 0);
+
+    /// <summary>
+    /// 返回再醒期间一键应显示的技能。
+    /// 遗产就绪优先显示遗产；遗产消失视为已消费，推进到下一段世代。
+    /// </summary>
+    public static uint Next(uint fallbackActionId, byte level, Func<uint> originalHook, Func<bool> legacyReady)
+    {
+        if (!active)
+        {
+            active = true;
+            step = 0;
+            lastShown = 0;
+        }
+
+        // 遗产优先（蛇尾 hook）
+        if (level >= VPR.Levels.Legacies && legacyReady())
+        {
+            var tail = originalHook();
+            if (tail is VPR.FirstLegacy or VPR.SecondLegacy or VPR.ThirdLegacy or VPR.FourthLegacy)
+            {
+                lastShown = tail;
+                return tail;
+            }
+        }
+
+        // 上一帧在放遗产、这一帧遗产没了 → 已消费，世代 +1
+        if (lastShown is VPR.FirstLegacy or VPR.SecondLegacy or VPR.ThirdLegacy or VPR.FourthLegacy)
+        {
+            step++;
+            lastShown = 0;
+        }
+
+        var gen = step switch
+        {
+            0 => VPR.FirstGeneration,
+            1 => VPR.SecondGeneration,
+            2 => VPR.ThirdGeneration,
+            3 => VPR.FourthGeneration,
+            _ => level >= VPR.Levels.Ouroboros ? VPR.Ouroboros : VPR.FirstGeneration,
+        };
+
+        // 衔尾蛇打完或再醒结束由调用方在 !Reawakened 时 Reset
+        lastShown = gen;
+        return gen;
+    }
+}
+
 internal class ViperSingleKeyCombo : CustomCombo
 {
-    /// <summary>强化 buff 剩余低于该秒数时，优先打对应路径，避免浪费强化。</summary>
-    private const float PathBuffRefreshThreshold = 15f;
-
     protected internal override CustomComboPreset Preset { get; } = CustomComboPreset.ViperSingleKeyCombo;
 
     protected override ComboAction Invoke(uint actionID, uint lastComboMove, float comboTime, byte level)
@@ -161,94 +215,83 @@ internal class ViperSingleKeyCombo : CustomCombo
         if (actionID != VPR.SteelFangs && actionID != VPR.ReavingFangs)
             return actionID;
 
-        // —— ① 再醒：世代→遗产由游戏 hook 推进；遗产就绪时叠在一键上 ——
+        // —— ① 再醒 ——
         if (HasEffect(VPR.Buffs.Reawakened))
         {
-            if (level >= VPR.Levels.Legacies)
-            {
-                var tail = OriginalHook(VPR.SerpentsTail);
-                if (tail is VPR.FirstLegacy or VPR.SecondLegacy or VPR.ThirdLegacy or VPR.FourthLegacy)
-                    return tail;
-            }
-
-            // 游戏侧再醒会把连招键变成世代序列；勿用 lastComboMove 自己推（不记录世代）
-            return OriginalHook(actionID);
+            return VprReawakenProgress.Next(
+                actionID,
+                level,
+                () => OriginalHook(VPR.SerpentsTail),
+                () =>
+                {
+                    var t = OriginalHook(VPR.SerpentsTail);
+                    return t is VPR.FirstLegacy or VPR.SecondLegacy or VPR.ThirdLegacy or VPR.FourthLegacy;
+                });
         }
+
+        VprReawakenProgress.Reset();
 
         // —— ② 蛇尾追击：死亡响尾 ——
         if (OriginalHook(VPR.SerpentsTail) == VPR.DeathRattle && CanUseAction(VPR.DeathRattle))
             return VPR.DeathRattle;
 
-        // —— ③ 连招中途：交给游戏按当前 lastComboMove 解析下一击 ——
+        // —— ③ 连招中途 ——
         if (comboTime > 0)
         {
-            // 钢牙线：钢牙 → 猎人刺 → 三段（站位）
+            // 钢牙 → 猎人刺
             if (lastComboMove == VPR.SteelFangs && level >= VPR.Levels.HuntersSting)
                 return OriginalHook(VPR.SteelFangs);
 
+            // 猎人刺 → 三段（破牙线：侧=侧面破牙，背=后破牙）
             if (lastComboMove == VPR.HuntersSting && level >= VPR.Levels.Single3rdCombo)
             {
-                // 游戏按站位给出侧面刺击 / 后刺击
-                var skill = OriginalHook(VPR.SteelFangs);
-                if (skill is not (VPR.FlankstingStrike or VPR.HindstingStrike))
-                    skill = GetRelativePosition() == RelativePosition.Rear
-                        ? VPR.HindstingStrike
-                        : VPR.FlankstingStrike;
+                var hooked = OriginalHook(VPR.SteelFangs);
+                var skill = hooked is VPR.FlanksbaneFang or VPR.HindsbaneFang
+                    ? hooked
+                    : GetRelativePosition() == RelativePosition.Rear ? VPR.HindsbaneFang : VPR.FlanksbaneFang;
                 return WithPositionalHint(skill, PositionalType.FlankOrRear);
             }
 
-            // 夺牙线：夺牙 → 迅皮刺 → 三段（站位）
+            // 夺牙 → 迅皮刺
             if (lastComboMove == VPR.ReavingFangs && level >= VPR.Levels.SwiftskinsSting)
                 return OriginalHook(VPR.ReavingFangs);
 
+            // 迅皮刺 → 三段（刺线：侧=侧面刺击，背=后刺击；实测关一键后为后刺击）
             if (lastComboMove == VPR.SwiftskinsSting && level >= VPR.Levels.Single3rdCombo)
             {
-                // 官方：迅皮刺 → 侧面破牙(侧) / 后破牙(背)
-                var skill = OriginalHook(VPR.ReavingFangs);
-                if (skill is not (VPR.FlanksbaneFang or VPR.HindsbaneFang))
-                    skill = GetRelativePosition() == RelativePosition.Rear
-                        ? VPR.HindsbaneFang
-                        : VPR.FlanksbaneFang;
+                var hooked = OriginalHook(VPR.ReavingFangs);
+                var skill = hooked is VPR.FlankstingStrike or VPR.HindstingStrike
+                    ? hooked
+                    : GetRelativePosition() == RelativePosition.Rear ? VPR.HindstingStrike : VPR.FlankstingStrike;
                 return WithPositionalHint(skill, PositionalType.FlankOrRear);
             }
         }
 
-        // —— ④ 起手/断连：按磨钢/磨夺剩余时间选线 ——
+        // —— ④ 起手/断连：量谱高亮（磨钢→钢牙，磨夺→夺牙）——
         return OriginalHook(SelectStarterPath(level));
     }
 
     /// <summary>
-    /// 选线：优先打「强化即将过期」的那条；都有则取剩余更短；都没有默认钢牙。
-    /// 磨钢由夺牙线施加、磨夺由钢牙线施加（强化对面起手）。
+    /// 跟量谱高亮选线：左亮（磨钢）→ 钢牙；右亮（磨夺）→ 夺牙；都亮取剩余更短。
     /// </summary>
     private static uint SelectStarterPath(byte level)
     {
         if (level < VPR.Levels.ReavingFangs)
             return VPR.SteelFangs;
 
-        var honedSteel = FindEffect(VPR.Buffs.HonedSteel);
-        var honedReavers = FindEffect(VPR.Buffs.HonedReavers);
+        var steel = FindEffect(VPR.Buffs.HonedSteel);
+        var reavers = FindEffect(VPR.Buffs.HonedReavers);
 
-        var steelUrgent = honedSteel is not null && honedSteel.RemainingTime < PathBuffRefreshThreshold;
-        var reavingUrgent = honedReavers is not null && honedReavers.RemainingTime < PathBuffRefreshThreshold;
-
-        if (steelUrgent && !reavingUrgent)
+        if (steel is not null && reavers is null)
             return VPR.SteelFangs;
 
-        if (reavingUrgent && !steelUrgent)
+        if (reavers is not null && steel is null)
             return VPR.ReavingFangs;
 
-        // 都紧急或都不紧急：有强化的用强化；都有则取剩余更短
-        if (honedSteel is not null && honedReavers is not null)
-            return honedSteel.RemainingTime <= honedReavers.RemainingTime
+        if (steel is not null && reavers is not null)
+            return steel.RemainingTime <= reavers.RemainingTime
                 ? VPR.SteelFangs
                 : VPR.ReavingFangs;
-
-        if (honedSteel is not null)
-            return VPR.SteelFangs;
-
-        if (honedReavers is not null)
-            return VPR.ReavingFangs;
 
         return VPR.SteelFangs;
     }
@@ -256,8 +299,6 @@ internal class ViperSingleKeyCombo : CustomCombo
 
 internal class ViperAoeSingleKeyCombo : CustomCombo
 {
-    private const float PathBuffRefreshThreshold = 15f;
-
     protected internal override CustomComboPreset Preset { get; } = CustomComboPreset.ViperAoeSingleKeyCombo;
 
     protected override ComboAction Invoke(uint actionID, uint lastComboMove, float comboTime, byte level)
@@ -265,18 +306,21 @@ internal class ViperAoeSingleKeyCombo : CustomCombo
         if (actionID != VPR.SteelMaw && actionID != VPR.ReavingMaw)
             return actionID;
 
-        // —— ① 再醒：与单体相同，交给游戏 hook ——
+        // —— ① 再醒（与单体共用进度）——
         if (HasEffect(VPR.Buffs.Reawakened))
         {
-            if (level >= VPR.Levels.Legacies)
-            {
-                var tail = OriginalHook(VPR.SerpentsTail);
-                if (tail is VPR.FirstLegacy or VPR.SecondLegacy or VPR.ThirdLegacy or VPR.FourthLegacy)
-                    return tail;
-            }
-
-            return OriginalHook(actionID);
+            return VprReawakenProgress.Next(
+                actionID,
+                level,
+                () => OriginalHook(VPR.SerpentsTail),
+                () =>
+                {
+                    var t = OriginalHook(VPR.SerpentsTail);
+                    return t is VPR.FirstLegacy or VPR.SecondLegacy or VPR.ThirdLegacy or VPR.FourthLegacy;
+                });
         }
+
+        VprReawakenProgress.Reset();
 
         // —— ② 蛇尾追击：最后一击 ——
         if (OriginalHook(VPR.SerpentsTail) == VPR.LastLash && CanUseAction(VPR.LastLash))
@@ -285,14 +329,12 @@ internal class ViperAoeSingleKeyCombo : CustomCombo
         // —— ③ 连招中途 ——
         if (comboTime > 0)
         {
-            // 钢口线：钢口 → 猎人咬 → 锯齿口
             if (lastComboMove == VPR.SteelMaw && level >= VPR.Levels.HuntersBite)
                 return OriginalHook(VPR.SteelMaw);
 
             if (lastComboMove == VPR.HuntersBite && level >= VPR.Levels.AoE3rdCombo)
                 return OriginalHook(VPR.SteelMaw);
 
-            // 夺口线：夺口 → 迅皮咬 → 血口
             if (lastComboMove == VPR.ReavingMaw && level >= VPR.Levels.SwiftskinsBite)
                 return OriginalHook(VPR.ReavingMaw);
 
@@ -300,38 +342,28 @@ internal class ViperAoeSingleKeyCombo : CustomCombo
                 return OriginalHook(VPR.ReavingMaw);
         }
 
-        // —— ④ 起手/断连：选线（与单体同一套磨钢/磨夺逻辑）——
+        // —— ④ 起手/断连 ——
         return OriginalHook(SelectStarterPath(level));
     }
 
     private static uint SelectStarterPath(byte level)
     {
-        // AoE 夺口与夺牙同级解锁（35 vs 10），低级只走钢口
         if (level < VPR.Levels.ReavingMaw)
             return VPR.SteelMaw;
 
-        var honedSteel = FindEffect(VPR.Buffs.HonedSteel);
-        var honedReavers = FindEffect(VPR.Buffs.HonedReavers);
+        var steel = FindEffect(VPR.Buffs.HonedSteel);
+        var reavers = FindEffect(VPR.Buffs.HonedReavers);
 
-        var steelUrgent = honedSteel is not null && honedSteel.RemainingTime < PathBuffRefreshThreshold;
-        var reavingUrgent = honedReavers is not null && honedReavers.RemainingTime < PathBuffRefreshThreshold;
-
-        if (steelUrgent && !reavingUrgent)
+        if (steel is not null && reavers is null)
             return VPR.SteelMaw;
 
-        if (reavingUrgent && !steelUrgent)
+        if (reavers is not null && steel is null)
             return VPR.ReavingMaw;
 
-        if (honedSteel is not null && honedReavers is not null)
-            return honedSteel.RemainingTime <= honedReavers.RemainingTime
+        if (steel is not null && reavers is not null)
+            return steel.RemainingTime <= reavers.RemainingTime
                 ? VPR.SteelMaw
                 : VPR.ReavingMaw;
-
-        if (honedSteel is not null)
-            return VPR.SteelMaw;
-
-        if (honedReavers is not null)
-            return VPR.ReavingMaw;
 
         return VPR.SteelMaw;
     }
