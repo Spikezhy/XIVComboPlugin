@@ -97,7 +97,10 @@ internal abstract partial class CustomCombo
 
         var result = this.Invoke(actionID, lastComboMove, comboTime, level);
 
-        if (result.ActionID == 0 || actionID == result.ActionID)
+        // 允许「同 ActionID + 显示图标」：用于纯显示覆盖（如站位提示）
+        if (result.ActionID == 0)
+            return false;
+        if (actionID == result.ActionID && result.DisplayIcon == 0)
             return false;
 
         newActionID = result.ActionID;
@@ -503,7 +506,7 @@ internal abstract partial class CustomCombo
 
     /// <summary>
     /// Front / flank / rear bearing to the current target, based on player rotation.
-    /// Front cone ≈ ±40°, rear cone ≈ ±40° around 180°, flank is everything else.
+    /// FFXIV: Rotation 0 = 北; +X = 东; +Z = 南。正面锥约 ±40°，背面约 ±40°（绕 180°）。
     /// </summary>
     protected static RelativePosition GetRelativePosition()
     {
@@ -512,13 +515,15 @@ internal abstract partial class CustomCombo
         if (player is null || target is null)
             return RelativePosition.Front;
 
-        // FFXIV horizontal plane: X east, Z south; Y is height.
+        // 水平面：X 东、Z 南；目标在北时 dz &lt; 0
         var dx = target.Position.X - player.Position.X;
         var dz = target.Position.Z - player.Position.Z;
         if (dx * dx + dz * dz < 0.0001f)
             return RelativePosition.Front;
 
-        var angleToTarget = Math.Atan2(dx, dz);
+        // Rotation 0 = 北(-Z)。目标在正北时 Atan2(dx, -dz) = 0，与 Rotation 对齐。
+        // （若用 Atan2(dx, dz)，北/南会反转，背面会被判成正面。）
+        var angleToTarget = Math.Atan2(dx, -dz);
         var diff = angleToTarget - player.Rotation;
 
         // Normalize to [-π, π]
@@ -529,7 +534,7 @@ internal abstract partial class CustomCombo
 
         var abs = Math.Abs(diff);
         const double frontCone = Math.PI * 40.0 / 180.0; // ±40°
-        const double rearCone = Math.PI * 140.0 / 180.0; // ±140° from front = rear band
+        const double rearCone = Math.PI * 140.0 / 180.0; // ≥140° 视为背面
 
         if (abs <= frontCone)
             return RelativePosition.Front;

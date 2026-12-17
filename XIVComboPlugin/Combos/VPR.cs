@@ -1,6 +1,4 @@
 using System;
-using System.Collections;
-using Dalamud.Game.ClientState.JobGauge.Enums;
 using Dalamud.Game.ClientState.JobGauge.Types;
 
 namespace XIVCombo.Combos;
@@ -12,7 +10,7 @@ namespace XIVCombo.Combos;
 //   · 技能常量 (uint)  —— ActionID：技能在游戏里的唯一 ID（替换图标/判定连招用）
 //   · Buffs           —— 自身状态效果 ID（HasEffect(...) 判断用）
 //   · Debuffs         —— 目标身上的状态 ID（目标是否有 DoT 等）
-//   · Levels          —— 该技能解锁等级（等级不够时不能替换成高级技能）
+//   · Levels          —— 该技能解锁等级（等级不够时不升级替换，避免低级号拿到高级技能）
 // 文件下半部分的 class : CustomCombo 才是真正的连招状态机。
 // ============================================================================
 internal static class VPR
@@ -138,33 +136,25 @@ internal static class VPR
 }
 
 // ============================================================================
-// 【连招逻辑区】VPR 仅保留单体 / AoE 一键
+// 【连招逻辑区】VPR 单体 / AoE 一键
 //
-// 一键优先级（单体 / AoE 同构）：
-//   1. 再醒中 → 世代→遗产（静态步骤推进；lastComboMove 不记录世代）
-//   2. 蛇尾追击就绪 → 死亡响尾 / 最后一击
-//   3. 连招中途 → 按 lastComboMove 推进；三段优先信游戏 OriginalHook
-//   4. 断连/起手 → 按量谱高亮（磨钢=左/钢牙，磨夺=右/夺牙）选线
-//
-// 实测配对（关一键后游戏显示为准）：
-//   钢牙 → 猎人刺 → 侧面破牙(侧) / 后破牙(背)
-//   夺牙 → 迅皮刺 → 侧面刺击(侧) / 后刺击(背)
+// 基础连招（按量谱刀身高亮）：
+//   · 左亮（磨钢）→ 钢牙线；右亮（磨夺）→ 夺牙线；都亮/都灭 → 固定钢牙
+//   · 钢牙/夺牙 与后续二段、三段共用键位，由游戏自动变换，一键只回起手
+//   · 再醒世代→遗产、蛇尾死亡响尾/最后一击 仍由一键处理
 // ============================================================================
 
-/// <summary>再醒世代进度（ST/AoE 共用；游戏 lastComboMove 不记录世代）。</summary>
+/// <summary>再醒世代进度（ST/AoE 共用）。</summary>
 internal static class VprReawakenProgress
 {
     private static bool active;
-    private static int step; // 0=一世代 … 3=四世代 4=衔尾蛇
+    private static int step;      // 0=一世代 … 3=四世代，4+=衔尾蛇
     private static uint lastShown;
 
     public static void Reset() => (active, step, lastShown) = (false, 0, 0);
 
-    /// <summary>
-    /// 返回再醒期间一键应显示的技能。
-    /// 遗产就绪优先显示遗产；遗产消失视为已消费，推进到下一段世代。
-    /// </summary>
-    public static uint Next(uint fallbackActionId, byte level, Func<uint> originalHook, Func<bool> legacyReady)
+    /// <summary>遗产就绪优先；遗产显示后消失 = 已消费，推进下一段世代。</summary>
+    public static uint Next(byte level, Func<uint> originalHook, Func<bool> legacyReady)
     {
         if (!active)
         {
@@ -173,7 +163,6 @@ internal static class VprReawakenProgress
             lastShown = 0;
         }
 
-        // 遗产优先（蛇尾 hook）
         if (level >= VPR.Levels.Legacies && legacyReady())
         {
             var tail = originalHook();
@@ -184,7 +173,6 @@ internal static class VprReawakenProgress
             }
         }
 
-        // 上一帧在放遗产、这一帧遗产没了 → 已消费，世代 +1
         if (lastShown is VPR.FirstLegacy or VPR.SecondLegacy or VPR.ThirdLegacy or VPR.FourthLegacy)
         {
             step++;
@@ -200,102 +188,105 @@ internal static class VprReawakenProgress
             _ => level >= VPR.Levels.Ouroboros ? VPR.Ouroboros : VPR.FirstGeneration,
         };
 
-        // 衔尾蛇打完或再醒结束由调用方在 !Reawakened 时 Reset
         lastShown = gen;
         return gen;
     }
 }
 
+// ---------------------------------------------------------------------------
+// 单体一键：热键放 钢牙 或 夺牙
+// ---------------------------------------------------------------------------
+
 internal class ViperSingleKeyCombo : CustomCombo
 {
     protected internal override CustomComboPreset Preset { get; } = CustomComboPreset.ViperSingleKeyCombo;
+
+    /// <summary>
+    /// 固定 12 步循环（左=钢牙，右=夺牙）：
+    /// 左右右 右左左 左右左 右左右
+    /// </summary>
+    private static readonly uint[] StarterCycle =
+    [
+        // 左右右
+        VPR.SteelFangs, VPR.ReavingFangs, VPR.ReavingFangs,
+        // 右左左
+        VPR.ReavingFangs, VPR.SteelFangs, VPR.SteelFangs,
+        // 左右左
+        VPR.SteelFangs, VPR.ReavingFangs, VPR.SteelFangs,
+        // 右左右
+        VPR.ReavingFangs, VPR.SteelFangs, VPR.ReavingFangs,
+    ];
+
+    private static int cycleIndex;
+    private static bool cycleAdvancePending;
+    private static bool wasFinisher;
 
     protected override ComboAction Invoke(uint actionID, uint lastComboMove, float comboTime, byte level)
     {
         if (actionID != VPR.SteelFangs && actionID != VPR.ReavingFangs)
             return actionID;
 
-        // —— ① 再醒 ——
+        // ① 再醒：世代→遗产
         if (HasEffect(VPR.Buffs.Reawakened))
         {
             return VprReawakenProgress.Next(
-                actionID,
                 level,
                 () => OriginalHook(VPR.SerpentsTail),
-                () =>
-                {
-                    var t = OriginalHook(VPR.SerpentsTail);
-                    return t is VPR.FirstLegacy or VPR.SecondLegacy or VPR.ThirdLegacy or VPR.FourthLegacy;
-                });
+                IsLegacyReady);
         }
 
         VprReawakenProgress.Reset();
 
-        // —— ② 蛇尾追击：死亡响尾 ——
+        // 三段收尾：上升沿只推进一次循环
+        var fin = IsFinisher(lastComboMove);
+        if (fin && !wasFinisher)
+            cycleAdvancePending = true;
+        wasFinisher = fin;
+
+        // ② 蛇尾追击：死亡响尾
         if (OriginalHook(VPR.SerpentsTail) == VPR.DeathRattle && CanUseAction(VPR.DeathRattle))
             return VPR.DeathRattle;
 
-        // —— ③ 连招中途 ——
-        if (comboTime > 0)
-        {
-            // 钢牙 → 猎人刺
-            if (lastComboMove == VPR.SteelFangs && level >= VPR.Levels.HuntersSting)
-                return OriginalHook(VPR.SteelFangs);
-
-            // 猎人刺 → 三段（破牙线：侧=侧面破牙，背=后破牙）
-            if (lastComboMove == VPR.HuntersSting && level >= VPR.Levels.Single3rdCombo)
-            {
-                var hooked = OriginalHook(VPR.SteelFangs);
-                var skill = hooked is VPR.FlanksbaneFang or VPR.HindsbaneFang
-                    ? hooked
-                    : GetRelativePosition() == RelativePosition.Rear ? VPR.HindsbaneFang : VPR.FlanksbaneFang;
-                return WithPositionalHint(skill, PositionalType.FlankOrRear);
-            }
-
-            // 夺牙 → 迅皮刺
-            if (lastComboMove == VPR.ReavingFangs && level >= VPR.Levels.SwiftskinsSting)
-                return OriginalHook(VPR.ReavingFangs);
-
-            // 迅皮刺 → 三段（刺线：侧=侧面刺击，背=后刺击；实测关一键后为后刺击）
-            if (lastComboMove == VPR.SwiftskinsSting && level >= VPR.Levels.Single3rdCombo)
-            {
-                var hooked = OriginalHook(VPR.ReavingFangs);
-                var skill = hooked is VPR.FlankstingStrike or VPR.HindstingStrike
-                    ? hooked
-                    : GetRelativePosition() == RelativePosition.Rear ? VPR.HindstingStrike : VPR.FlankstingStrike;
-                return WithPositionalHint(skill, PositionalType.FlankOrRear);
-            }
-        }
-
-        // —— ④ 起手/断连：量谱高亮（磨钢→钢牙，磨夺→夺牙）——
-        return OriginalHook(SelectStarterPath(level));
+        // ③ 基础连招：按固定循环选起手，后续由游戏自动变换
+        return OriginalHook(SelectStarter(level, comboTime, lastComboMove));
     }
 
-    /// <summary>
-    /// 跟量谱高亮选线：左亮（磨钢）→ 钢牙；右亮（磨夺）→ 夺牙；都亮取剩余更短。
-    /// </summary>
-    private static uint SelectStarterPath(byte level)
+    private static bool IsLegacyReady()
+    {
+        var t = OriginalHook(VPR.SerpentsTail);
+        return t is VPR.FirstLegacy or VPR.SecondLegacy or VPR.ThirdLegacy or VPR.FourthLegacy;
+    }
+
+    private static bool IsFinisher(uint lastComboMove) => lastComboMove is
+        VPR.FlankstingStrike or VPR.HindstingStrike or VPR.FlanksbaneFang or VPR.HindsbaneFang;
+
+    /// <summary>按固定循环选起手；无连招状态时回初始（钢牙）。</summary>
+    private static uint SelectStarter(byte level, float comboTime, uint lastComboMove)
     {
         if (level < VPR.Levels.ReavingFangs)
             return VPR.SteelFangs;
 
-        var steel = FindEffect(VPR.Buffs.HonedSteel);
-        var reavers = FindEffect(VPR.Buffs.HonedReavers);
-
-        if (steel is not null && reavers is null)
+        // 完全无连招状态 → 回初始
+        if (comboTime <= 0 && lastComboMove == 0)
+        {
+            cycleIndex = 0;
+            cycleAdvancePending = false;
             return VPR.SteelFangs;
+        }
 
-        if (reavers is not null && steel is null)
-            return VPR.ReavingFangs;
+        if (cycleAdvancePending)
+        {
+            cycleAdvancePending = false;
+            cycleIndex = (cycleIndex + 1) % StarterCycle.Length;
+        }
 
-        if (steel is not null && reavers is not null)
-            return steel.RemainingTime <= reavers.RemainingTime
-                ? VPR.SteelFangs
-                : VPR.ReavingFangs;
-
-        return VPR.SteelFangs;
+        return StarterCycle[cycleIndex];
     }
 }
+
+// ---------------------------------------------------------------------------
+// AoE 一键：热键放 钢口 或 夺口
+// ---------------------------------------------------------------------------
 
 internal class ViperAoeSingleKeyCombo : CustomCombo
 {
@@ -306,64 +297,46 @@ internal class ViperAoeSingleKeyCombo : CustomCombo
         if (actionID != VPR.SteelMaw && actionID != VPR.ReavingMaw)
             return actionID;
 
-        // —— ① 再醒（与单体共用进度）——
+        // ① 再醒
         if (HasEffect(VPR.Buffs.Reawakened))
         {
             return VprReawakenProgress.Next(
-                actionID,
                 level,
                 () => OriginalHook(VPR.SerpentsTail),
-                () =>
-                {
-                    var t = OriginalHook(VPR.SerpentsTail);
-                    return t is VPR.FirstLegacy or VPR.SecondLegacy or VPR.ThirdLegacy or VPR.FourthLegacy;
-                });
+                IsLegacyReady);
         }
 
         VprReawakenProgress.Reset();
 
-        // —— ② 蛇尾追击：最后一击 ——
+        // ② 蛇尾追击：最后一击
         if (OriginalHook(VPR.SerpentsTail) == VPR.LastLash && CanUseAction(VPR.LastLash))
             return VPR.LastLash;
 
-        // —— ③ 连招中途 ——
-        if (comboTime > 0)
-        {
-            if (lastComboMove == VPR.SteelMaw && level >= VPR.Levels.HuntersBite)
-                return OriginalHook(VPR.SteelMaw);
-
-            if (lastComboMove == VPR.HuntersBite && level >= VPR.Levels.AoE3rdCombo)
-                return OriginalHook(VPR.SteelMaw);
-
-            if (lastComboMove == VPR.ReavingMaw && level >= VPR.Levels.SwiftskinsBite)
-                return OriginalHook(VPR.ReavingMaw);
-
-            if (lastComboMove == VPR.SwiftskinsBite && level >= VPR.Levels.AoE3rdCombo)
-                return OriginalHook(VPR.ReavingMaw);
-        }
-
-        // —— ④ 起手/断连 ——
-        return OriginalHook(SelectStarterPath(level));
+        // ③ 基础连招：按量谱刀身高亮选起手，后续由游戏自动变换
+        return OriginalHook(SelectStarter(level));
     }
 
-    private static uint SelectStarterPath(byte level)
+    private static bool IsLegacyReady()
+    {
+        var t = OriginalHook(VPR.SerpentsTail);
+        return t is VPR.FirstLegacy or VPR.SecondLegacy or VPR.ThirdLegacy or VPR.FourthLegacy;
+    }
+
+    /// <summary>量谱刀身高亮：左亮(磨钢)→钢口，右亮(磨夺)→夺口；都亮/都灭→固定钢口。</summary>
+    private static uint SelectStarter(byte level)
     {
         if (level < VPR.Levels.ReavingMaw)
             return VPR.SteelMaw;
 
         var steel = FindEffect(VPR.Buffs.HonedSteel);
         var reavers = FindEffect(VPR.Buffs.HonedReavers);
+        var steelOn = steel is not null && steel.RemainingTime > 0;
+        var reaversOn = reavers is not null && reavers.RemainingTime > 0;
 
-        if (steel is not null && reavers is null)
+        if (steelOn && !reaversOn)
             return VPR.SteelMaw;
-
-        if (reavers is not null && steel is null)
+        if (reaversOn && !steelOn)
             return VPR.ReavingMaw;
-
-        if (steel is not null && reavers is not null)
-            return steel.RemainingTime <= reavers.RemainingTime
-                ? VPR.SteelMaw
-                : VPR.ReavingMaw;
 
         return VPR.SteelMaw;
     }

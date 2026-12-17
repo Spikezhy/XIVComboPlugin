@@ -1,4 +1,4 @@
-﻿namespace XIVCombo.Combos;
+namespace XIVCombo.Combos;
 
 // ============================================================================
 // 【职业数据区】ADV（通用冒险者）
@@ -54,6 +54,97 @@ internal static class ADV
             LowBlow = 12, // 扫堂腿
             Swiftcast = 18, // 加速
             VariantRaise2 = 90; // 变体复活二式
+    }
+}
+
+// ============================================================================
+// 【连招逻辑区】通用站位提示
+//
+// 热键入口：防护职业用清醒梦(7562)，其他职业用扫堂腿(7540)
+// 显示规则（只根据当前技能的身位要求，与当前站位无关）：
+//   · 背身技能 → ↓ (ArrowDown 66304)
+//   · 侧身技能 → → (ArrowRight 66302)
+//   · 侧背皆可 → ← (ArrowLeft 66301)
+//   · 无身位要求 → × (Cross 66308)
+// 着色：当前站位符合身位要求 → 绿底；不符合 → 橙底；无身位要求 → 不变色
+// ============================================================================
+
+internal class PositionalHintCombo : CustomCombo
+{
+    protected internal override CustomComboPreset Preset { get; } = CustomComboPreset.PositionalHintFeature;
+
+    // 图标贴图 ID（IconsComboAttribute）
+    private const uint IconArrowLeft = 66301;  // ← 侧背皆可
+    private const uint IconArrowRight = 66302; // → 侧身
+    private const uint IconArrowDown = 66304;  // ↓ 背身
+    private const uint IconCross = 66308;      // × 无身位要求
+
+    // 着色（0xAARRGGBB）
+    private const uint TintCorrect = 0xB000CC00;   // 绿底
+    private const uint TintIncorrect = 0xB0FF8800; // 橙底
+
+    protected override ComboAction Invoke(uint actionID, uint lastComboMove, float comboTime, byte level)
+    {
+        // 热键入口：清醒梦(7562) 或 扫堂腿(7540)
+        if (actionID != ADV.LucidDreaming && actionID != ADV.LowBlow)
+            return actionID;
+
+        // 判断当前技能的身位要求
+        var requirement = GetPositionalRequirement(lastComboMove);
+
+        // 根据身位要求选择图标
+        uint icon;
+        switch (requirement)
+        {
+            case PositionalType.Rear:
+                icon = IconArrowDown;  // ↓ 背身
+                break;
+            case PositionalType.Flank:
+                icon = IconArrowRight; // → 侧身
+                break;
+            case PositionalType.FlankOrRear:
+                icon = IconArrowLeft;  // ← 侧背皆可
+                break;
+            default:
+                icon = IconCross;      // × 无身位要求
+                break;
+        }
+
+        // 无身位要求：只显示 ×，不着色
+        if (requirement == PositionalType.None)
+            return ComboAction.WithDisplay(actionID, null, icon);
+
+        // 有身位要求：根据当前站位判断是否符合
+        var pos = GetRelativePosition();
+        var correct = requirement switch
+        {
+            PositionalType.Flank => pos == RelativePosition.Flank,
+            PositionalType.Rear => pos == RelativePosition.Rear,
+            PositionalType.FlankOrRear => pos is RelativePosition.Flank or RelativePosition.Rear,
+            _ => true,
+        };
+
+        var tint = new ComboTint(correct ? TintCorrect : TintIncorrect, null);
+        return ComboAction.WithDisplay(actionID, tint, icon);
+    }
+
+    /// <summary>
+    /// 根据 lastComboMove 判断当前技能的身位要求。
+    /// 目前只处理蝰蛇剑士的三段技能，其他职业可扩展。
+    /// </summary>
+    private static PositionalType GetPositionalRequirement(uint lastComboMove)
+    {
+        // 蝰蛇剑士三段
+        return lastComboMove switch
+        {
+            // 迅皮刺线三段：侧刺/后刺
+            VPR.FlankstingStrike => PositionalType.Flank,
+            VPR.HindstingStrike => PositionalType.Rear,
+            // 猎人刺线三段：侧破/后破
+            VPR.FlanksbaneFang => PositionalType.Flank,
+            VPR.HindsbaneFang => PositionalType.Rear,
+            _ => PositionalType.None,
+        };
     }
 }
 
