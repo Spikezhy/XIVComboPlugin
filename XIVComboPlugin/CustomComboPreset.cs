@@ -286,46 +286,25 @@ public enum CustomComboPreset
     // ====================================================================================
     #region PICTOMANCER
 
-    [IconsCombo([PCT.FireRedST, UTL.ArrowLeft, PCT.BlizzardCyanST, UTL.Blank, PCT.SubstractivePalette, UTL.Cross])]
+    [IconsCombo([PCT.FireRedST, UTL.ArrowLeft, PCT.BlizzardCyanST, UTL.ArrowLeft, PCT.FireRedAoE, UTL.ArrowLeft, PCT.BlizzardCyanAoE, UTL.Blank, PCT.SubstractivePalette, UTL.Cross])]
     [SectionCombo("Substractive")]
-    [CustomComboInfo("Subtractive Single-Target Combo", "Fire in Red's combo chain is always correct even when under Substractive Palette's effect.", PCT.JobID)]
-    PictomancerSubtractiveSTCombo = 4201,
+    [CustomComboInfo("Substractive Combo", "Fire in Red and Fire in Red II's combo chain is always correct even when under Substractive Palette's effect.", PCT.JobID)]
+    PictomancerSubtractiveCombo = 4201,
 
-    [IconsCombo([PCT.FireRedAoE, UTL.ArrowLeft, PCT.BlizzardCyanAoE, UTL.Blank, PCT.SubstractivePalette, UTL.Cross])]
-    [SectionCombo("Substractive")]
-    [CustomComboInfo("Subtractive AoE Combo", "Fire in Red II's combo chain is always correct even when under Substractive Palette's effect.", PCT.JobID)]
-    PictomancerSubtractiveAoECombo = 4202,
-
-    [IconsCombo([PCT.CreatureMotif, UTL.ArrowLeft, PCT.LivingMuse, UTL.Blank, PCT.PomMuse, PCT.WingedMuse, PCT.ClawedMuse, PCT.FangedMuse, UTL.Checkmark])]
+    [IconsCombo([PCT.CreatureMotif, UTL.ArrowLeft, PCT.MogOftheAges, PCT.Retribution, UTL.ArrowLeft, PCT.LivingMuse, UTL.Blank, PCT.PomMuse, PCT.WingedMuse, PCT.ClawedMuse, PCT.FangedMuse, UTL.Checkmark])]
     [SectionCombo("Muses & Motifs")]
-    [CustomComboInfo("Creature Muse/Motif Combo", "Replace Creature Motifs with Creature Muses when the Creature Canvas is painted.", PCT.JobID)]
+    [CustomComboInfo("Creature Motif Combo", "Replace Creature Motif with Mog of the Ages/Retribution when usable, otherwise with Creature Muses when the Creature Canvas is painted.", PCT.JobID)]
     PictomancerCreatureMotifCombo = 4206,
 
-    [IconsCombo([PCT.CreatureMotif, UTL.ArrowLeft, PCT.MogOftheAges, PCT.Retribution, UTL.Blank, PCT.MogOftheAges, PCT.Retribution, UTL.Checkmark])]
+    [IconsCombo([PCT.WeaponMotif, UTL.ArrowLeft, PCT.StrikingMuse, UTL.ArrowLeft, PCT.HammerStamp, PCT.HammerBrush, PCT.PolishingHammer, UTL.Blank, PCT.Buffs.HammerReady, UTL.Checkmark])]
     [SectionCombo("Muses & Motifs")]
-    [ParentCombo(PictomancerCreatureMotifCombo)]
-    [CustomComboInfo("Creature Muse/Mog of the Ages Combo", "Also replace Creature Motifs with Mog of the Ages and Retribution of the Madeen when they are usable.", PCT.JobID)]
-    PictomancerCreatureMogCombo = 4207,
-
-    [IconsCombo([PCT.WeaponMotif, UTL.ArrowLeft, PCT.StrikingMuse, UTL.Blank, PCT.HammerMotif, UTL.Checkmark])]
-    [SectionCombo("Muses & Motifs")]
-    [CustomComboInfo("Weapon Muse/Motif Combo", "Replace Hammer Motif with Striking Muse when the Weapon Canvas is painted.", PCT.JobID)]
+    [CustomComboInfo("Weapon Motif Combo", "Replace Weapon Motif with Striking Muse when the Weapon Canvas is painted, otherwise with the Hammer Stamp combo chain when Hammer Ready.", PCT.JobID)]
     PictomancerWeaponMotifCombo = 4208,
 
-    [IconsCombo([PCT.HammerMotif, UTL.ArrowLeft, PCT.HammerStamp, PCT.HammerBrush, PCT.PolishingHammer, UTL.Blank, PCT.Buffs.HammerReady, UTL.Checkmark])]
+    [IconsCombo([PCT.LandscapeMotif, UTL.ArrowLeft, PCT.StarPrism, UTL.ArrowLeft, PCT.ScenicMuse, UTL.Blank, PCT.Buffs.StarPrismReady, UTL.Checkmark])]
     [SectionCombo("Muses & Motifs")]
-    [CustomComboInfo("Hammer Time", "Replace Hammer Motif with Hammer Brush and its combo chain when they are usable.", PCT.JobID)]
-    PictomancerWeaponHammerCombo = 4209,
-
-    [IconsCombo([PCT.LandscapeMotif, UTL.ArrowLeft, PCT.ScenicMuse, UTL.Blank, PCT.StarryMuse, UTL.Checkmark])]
-    [SectionCombo("Muses & Motifs")]
-    [CustomComboInfo("Starry Muse/Motif Combo", "Replace Starry Sky Motif with Starry Muse when the Landscape Canvas is painted.", PCT.JobID)]
+    [CustomComboInfo("Landscape Motif Combo", "Replace Landscape Motif with Star Prism when it is usable, otherwise with Scenic Muse when the Landscape Canvas is painted. Also replaces Scenic Muse with Star Prism.", PCT.JobID)]
     PictomancerLandscapeMotifCombo = 4210,
-
-    [IconsCombo([PCT.StarryMuse, UTL.ArrowLeft, PCT.StarPrism, UTL.Blank, PCT.Buffs.StarPrismReady, UTL.Checkmark])]
-    [SectionCombo("Muses & Motifs")]
-    [CustomComboInfo("Starry Muse/Star Prism Combo", "Replace Starry Muse with Star Prism when it is usable.  Also replaces Starry Sky Motif if the Starry Muse/Motif Combo is selected.", PCT.JobID)]
-    PictomancerLandscapePrismCombo = 4211,
 
     [IconsCombo([PCT.HolyWhite, UTL.ArrowLeft, PCT.CometBlack, UTL.Blank, PCT.CometBlack, UTL.Checkmark])]
     [SectionCombo("Holy Comet")]

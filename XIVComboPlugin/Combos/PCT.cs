@@ -1,4 +1,4 @@
-﻿using Dalamud.Game.ClientState.JobGauge.Types;
+using Dalamud.Game.ClientState.JobGauge.Types;
 
 namespace XIVCombo.Combos;
 
@@ -139,57 +139,34 @@ internal static class PCT
     }
 
     // ============================================================================
-// 【连招逻辑区】下面每个 class 对应配置里的一条开关（Preset）
+// 【连招逻辑区】5 个 class 对应配置里的 5 个开关（Preset）：
+//   1. 减色盘一键   —— 火红单体/AoE 在减色盘期间切到冰青对应技能
+//   2. 生物画一键   —— 莫古可用优先，其次画布已画出活画缪斯
+//   3. 武器画一键   —— 画布已画出打击缪斯，否则锤就绪出锤印连段
+//   4. 风景画一键   —— 星棱就绪优先，其次画布已画出风景缪斯；风景缪斯键同样出星棱
+//   5. 圣彩/黑彗星  —— 单色调期间白之圣彩切黑彗星
 // Invoke：热键被查询时调用，按 上一击/连招计时/等级/Buff 决定返回哪个 ActionID
 // 返回原 actionID = 不替换；返回新 ID = 图标和实际释放都变成那个技能
 // ============================================================================
-internal class PictomancerSTCombo : CustomCombo
+internal class PictomancerSubtractiveCombo : CustomCombo
     {
-        protected internal override CustomComboPreset Preset { get; } = CustomComboPreset.PictomancerSubtractiveSTCombo;
-
-        protected override ComboAction Invoke(uint actionID, uint lastComboMove, float comboTime, byte level)
-		{
-			if (actionID == PCT.FireRedST)
-			{
-				if (!HasEffect(PCT.Buffs.SubstractivePalette))
-				{
-					return OriginalHook(PCT.FireRedST);
-				}
-
-				if (HasEffect(PCT.Buffs.SubstractivePalette))
-				{
-					return OriginalHook(PCT.BlizzardCyanST);
-				}
-			}
-
-			return actionID;
-		}
-    }
-
-    internal class PictomancerAoECombo : CustomCombo
-    {
-        protected internal override CustomComboPreset Preset { get; } = CustomComboPreset.PictomancerSubtractiveAoECombo;
+        protected internal override CustomComboPreset Preset { get; } = CustomComboPreset.PictomancerSubtractiveCombo;
 
         protected override ComboAction Invoke(uint actionID, uint lastComboMove, float comboTime, byte level)
         {
+            if (actionID == PCT.FireRedST)
+                return HasEffect(PCT.Buffs.SubstractivePalette)
+                    ? OriginalHook(PCT.BlizzardCyanST)
+                    : OriginalHook(PCT.FireRedST);
 
-			if (actionID == PCT.FireRedAoE)
-			{
-				if (!HasEffect(PCT.Buffs.SubstractivePalette))
-				{
-					return OriginalHook(PCT.FireRedAoE);
-				}
+            if (actionID == PCT.FireRedAoE)
+                return HasEffect(PCT.Buffs.SubstractivePalette)
+                    ? OriginalHook(PCT.BlizzardCyanAoE)
+                    : OriginalHook(PCT.FireRedAoE);
 
-				if (HasEffect(PCT.Buffs.SubstractivePalette))
-				{
-					return OriginalHook(PCT.BlizzardCyanAoE);
-				}
-			}
-
-			return actionID;
+            return actionID;
         }
     }
-
 
     internal class PictomancerHolyCometCombo : CustomCombo
     {
@@ -197,11 +174,8 @@ internal class PictomancerSTCombo : CustomCombo
 
         protected override ComboAction Invoke(uint actionID, uint lastComboMove, float comboTime, byte level)
         {
-            if (actionID == PCT.HolyWhite)
-            {
-                if (HasEffect(PCT.Buffs.MonochromeTones))
-                    return PCT.CometBlack;
-            }
+            if (actionID == PCT.HolyWhite && HasEffect(PCT.Buffs.MonochromeTones))
+                return PCT.CometBlack;
 
             return actionID;
         }
@@ -209,32 +183,26 @@ internal class PictomancerSTCombo : CustomCombo
 
     internal class PictomancerCreatureMotifCombo : CustomCombo
     {
-        protected internal override CustomComboPreset Preset { get; } = CustomComboPreset.PctAny;
+        protected internal override CustomComboPreset Preset { get; } = CustomComboPreset.PictomancerCreatureMotifCombo;
 
         protected override ComboAction Invoke(uint actionID, uint lastComboMove, float comboTime, byte level)
         {
+            if (actionID != PCT.CreatureMotif)
+                return actionID;
+
             var gauge = GetJobGauge<PCTGauge>();
 
-            if (actionID == PCT.CreatureMotif)
+            // ① 莫古年代记/报应可用时优先
+            if (CanUseAction(OriginalHook(PCT.MogOftheAges)) &&
+                (gauge.MooglePortraitReady || gauge.MadeenPortraitReady) &&
+                IsCooldownUsable(PCT.MogOftheAges))
             {
-                if (IsEnabled(CustomComboPreset.PictomancerCreatureMogCombo) && CanUseAction(OriginalHook(PCT.MogOftheAges)))
-                {
-                    if (gauge.MooglePortraitReady || gauge.MadeenPortraitReady)
-                    {
-                        if (IsCooldownUsable(PCT.MogOftheAges))
-                            return OriginalHook(PCT.MogOftheAges);
-                    }
-                }
-
-                if (IsEnabled(CustomComboPreset.PictomancerCreatureMotifCombo))
-                {
-                    if (actionID == PCT.CreatureMotif)
-                    {
-                        if (OriginalHook(PCT.LivingMuse) != PCT.LivingMuse)
-                            return OriginalHook(PCT.LivingMuse);
-                    }
-                }
+                return OriginalHook(PCT.MogOftheAges);
             }
+
+            // ② 画布已画 → 活画缪斯（OriginalHook 会给出对应的绒球/翼/爪/牙缪斯）
+            if (OriginalHook(PCT.LivingMuse) != PCT.LivingMuse)
+                return OriginalHook(PCT.LivingMuse);
 
             return actionID;
         }
@@ -242,28 +210,22 @@ internal class PictomancerSTCombo : CustomCombo
 
     internal class PictomancerWeaponMotifCombo : CustomCombo
     {
-        protected internal override CustomComboPreset Preset { get; } = CustomComboPreset.PctAny;
+        protected internal override CustomComboPreset Preset { get; } = CustomComboPreset.PictomancerWeaponMotifCombo;
 
         protected override ComboAction Invoke(uint actionID, uint lastComboMove, float comboTime, byte level)
         {
+            if (actionID != PCT.WeaponMotif)
+                return actionID;
+
             var gauge = GetJobGauge<PCTGauge>();
 
-            if (actionID == PCT.WeaponMotif)
-            {
-                if (IsEnabled(CustomComboPreset.PictomancerWeaponMotifCombo))
-                {
-                    if (gauge.WeaponMotifDrawn)
-                        return PCT.StrikingMuse;
-                }
+            // ① 画布已画 → 打击缪斯
+            if (gauge.WeaponMotifDrawn)
+                return PCT.StrikingMuse;
 
-                if (IsEnabled(CustomComboPreset.PictomancerWeaponHammerCombo))
-                {
-                    if (HasEffect(PCT.Buffs.HammerReady))
-                    {
-                        return OriginalHook(PCT.HammerStamp);
-                    }
-                }
-            }
+            // ② 锤就绪 → 锤印连段（OriginalHook 推进锤笔/抛光锤）
+            if (HasEffect(PCT.Buffs.HammerReady))
+                return OriginalHook(PCT.HammerStamp);
 
             return actionID;
         }
@@ -271,39 +233,23 @@ internal class PictomancerSTCombo : CustomCombo
 
     internal class PictomancerLandscapeMotifCombo : CustomCombo
     {
-        protected internal override CustomComboPreset Preset { get; } = CustomComboPreset.PctAny;
+        protected internal override CustomComboPreset Preset { get; } = CustomComboPreset.PictomancerLandscapeMotifCombo;
 
         protected override ComboAction Invoke(uint actionID, uint lastComboMove, float comboTime, byte level)
         {
-            var gauge = GetJobGauge<PCTGauge>();
-
-            if (actionID == PCT.LandscapeMotif)
+            // ① 星棱就绪：风景画键 / 风景缪斯键都出星棱
+            if (HasEffect(PCT.Buffs.StarPrismReady) &&
+                (actionID == PCT.LandscapeMotif || actionID == PCT.ScenicMuse))
             {
-                if (IsEnabled(CustomComboPreset.PictomancerLandscapeMotifCombo))
-                {
-                    if (IsEnabled(CustomComboPreset.PictomancerLandscapePrismCombo) &&
-                        HasEffect(PCT.Buffs.StarPrismReady))
-                        return OriginalHook(PCT.StarPrism);
-
-                    if (gauge.LandscapeMotifDrawn)
-                        return OriginalHook(PCT.ScenicMuse);
-                }
+                return OriginalHook(PCT.StarPrism);
             }
 
-            return actionID;
-        }
-    }
-
-    internal class PictomancerStarryMuseCombo : CustomCombo
-    {
-        protected internal override CustomComboPreset Preset { get; } = CustomComboPreset.PictomancerLandscapePrismCombo;
-
-        protected override ComboAction Invoke(uint actionID, uint lastComboMove, float comboTime, byte level)
-        {
-            if (actionID == PCT.ScenicMuse)
+            // ② 画布已画 → 风景缪斯
+            if (actionID == PCT.LandscapeMotif)
             {
-                if (HasEffect(PCT.Buffs.StarPrismReady))
-                    return OriginalHook(PCT.StarPrism);
+                var gauge = GetJobGauge<PCTGauge>();
+                if (gauge.LandscapeMotifDrawn)
+                    return OriginalHook(PCT.ScenicMuse);
             }
 
             return actionID;
