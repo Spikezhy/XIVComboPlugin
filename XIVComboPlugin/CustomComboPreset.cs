@@ -132,6 +132,11 @@ public enum CustomComboPreset
     // ====================================================================================
     #region DANCER
 
+    [IconsCombo([DNC.Cascade, UTL.ArrowLeft, DNC.ReverseCascade, UTL.Blank, DNC.Fountain, UTL.ArrowLeft, DNC.Fountainfall])]
+    [SectionCombo("Single Target")]
+    [CustomComboInfo("Single Target to Procs", "Replace Cascade and Fountain with Reverse Cascade and Fountainfall respectively when available.", DNC.JobID)]
+    DancerStProcs = 3802,
+
     [IconsCombo([DNC.Windmill, UTL.ArrowLeft, DNC.RisingWindmill, UTL.Blank, DNC.Bladeshower, UTL.ArrowLeft, DNC.Bloodshower])]
     [SectionCombo("Area of Effect")]
     [CustomComboInfo("AoE to Procs", "Replace Windmill and Bladeshower with Rising Windmill and Bloodshower respectively when available.", DNC.JobID)]
@@ -147,10 +152,10 @@ public enum CustomComboPreset
     [CustomComboInfo("Flourishing Fan Dance 4", "Replace Flourish with Fan Dance 4 when available.", DNC.JobID)]
     DancerFlourishFan4Feature = 3808,
 
-    [IconsCombo([DNC.StandardStep, UTL.ArrowLeft, DNC.LastDance, UTL.Blank, DNC.Buffs.LastDanceReady, UTL.Checkmark])]
+    [IconsCombo([DNC.Emboite, DNC.Entrechat, DNC.Jete, DNC.Pirouette, UTL.Cycle])]
     [SectionCombo("Dances features")]
-    [CustomComboInfo("Last Dance Feature", "Replace Standard Step by Last Dance if available.", DNC.JobID)]
-    DancerLastDanceFeature = 3813,
+    [CustomComboInfo("Auto Step Feature", "While dancing, replace the step actions with the next step required by the dance gauge.", DNC.JobID)]
+    DancerAutoStepFeature = 3803,
 
     #endregion
     // ====================================================================================

@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
@@ -12,6 +12,14 @@ namespace XIVCombo.Interface
 		{
 			return new Dictionary<string, string[]>()
 				{
+					{
+						"v2.0.16.0",
+						[
+							"DNC: Added the Single Target to Procs option (Cascade/Fountain into Reverse Cascade/Fountainfall).",
+							"DNC: Added the Auto Step option - while dancing, step buttons show and cast the next required step.",
+							"DNC: Removed the Last Dance Feature - put Last Dance on your hotbar yourself; it no longer occupies a slot or fights the native Standard Finish / Finishing Move replacements.",
+						]
+					},
 					{
 						"v2.0.15.3",
 						[

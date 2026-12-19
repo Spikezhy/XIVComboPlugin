@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Linq;
 
 using Dalamud.Game.ClientState.JobGauge.Types;
@@ -186,20 +186,46 @@ internal class DancerWindmillBladeshower : CustomCombo
     }
 }
 
-internal class DancerLastDanceFeature : CustomCombo
+internal class DancerCascadeFountain : CustomCombo
 {
-    protected internal override CustomComboPreset Preset { get; } = CustomComboPreset.DancerLastDanceFeature;
+    protected internal override CustomComboPreset Preset { get; } = CustomComboPreset.DancerStProcs;
 
     protected override ComboAction Invoke(uint actionID, uint lastComboMove, float comboTime, byte level)
     {
-        if (actionID == DNC.StandardStep)
-        {
-            if (level >= DNC.Levels.LastDance && HasEffect(DNC.Buffs.LastDanceReady))
-            {                
-                return DNC.LastDance;
-            }
-        }
+        if (actionID == DNC.Cascade && level >= DNC.Levels.ReverseCascade &&
+            (HasEffect(DNC.Buffs.FlourishingSymmetry) || HasEffect(DNC.Buffs.SilkenSymmetry)))
+            return DNC.ReverseCascade;
+
+        if (actionID == DNC.Fountain && level >= DNC.Levels.Fountainfall &&
+            (HasEffect(DNC.Buffs.FlourishingFlow) || HasEffect(DNC.Buffs.SilkenFlow)))
+            return DNC.Fountainfall;
 
         return actionID;
+    }
+}
+
+internal class DancerAutoStep : CustomCombo
+{
+    protected internal override CustomComboPreset Preset { get; } = CustomComboPreset.DancerAutoStepFeature;
+
+    protected override ComboAction Invoke(uint actionID, uint lastComboMove, float comboTime, byte level)
+    {
+        if (actionID != DNC.Emboite && actionID != DNC.Entrechat &&
+            actionID != DNC.Jete && actionID != DNC.Pirouette)
+            return actionID;
+
+        var gauge = GetJobGauge<DNCGauge>();
+
+        if (!gauge.IsDancing)
+            return actionID;
+
+        var next = gauge.NextStep;
+
+        // NextStep decodes past the end of the sequence into a non-step id; only
+        // replace with an actual step action.
+        if (next < DNC.Emboite || next > DNC.Pirouette)
+            return actionID;
+
+        return next;
     }
 }
