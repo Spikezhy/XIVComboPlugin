@@ -201,26 +201,6 @@ internal class ViperSingleKeyCombo : CustomCombo
 {
     protected internal override CustomComboPreset Preset { get; } = CustomComboPreset.ViperSingleKeyCombo;
 
-    /// <summary>
-    /// 固定 12 步循环（左=钢牙，右=夺牙）：
-    /// 左右右 右左左 左右左 右左右
-    /// </summary>
-    private static readonly uint[] StarterCycle =
-    [
-        // 左右右
-        VPR.SteelFangs, VPR.ReavingFangs, VPR.ReavingFangs,
-        // 右左左
-        VPR.ReavingFangs, VPR.SteelFangs, VPR.SteelFangs,
-        // 左右左
-        VPR.SteelFangs, VPR.ReavingFangs, VPR.SteelFangs,
-        // 右左右
-        VPR.ReavingFangs, VPR.SteelFangs, VPR.ReavingFangs,
-    ];
-
-    private static int cycleIndex;
-    private static bool cycleAdvancePending;
-    private static bool wasFinisher;
-
     protected override ComboAction Invoke(uint actionID, uint lastComboMove, float comboTime, byte level)
     {
         if (actionID != VPR.SteelFangs && actionID != VPR.ReavingFangs)
@@ -237,17 +217,11 @@ internal class ViperSingleKeyCombo : CustomCombo
 
         VprReawakenProgress.Reset();
 
-        // 三段收尾：上升沿只推进一次循环
-        var fin = IsFinisher(lastComboMove);
-        if (fin && !wasFinisher)
-            cycleAdvancePending = true;
-        wasFinisher = fin;
-
         // ② 蛇尾追击：死亡响尾
         if (OriginalHook(VPR.SerpentsTail) == VPR.DeathRattle && CanUseAction(VPR.DeathRattle))
             return VPR.DeathRattle;
 
-        // ③ 基础连招：按固定循环选起手，后续由游戏自动变换
+        // ③ 基础连招：按段选起手，后续由游戏自动变换
         return OriginalHook(SelectStarter(level, comboTime, lastComboMove));
     }
 
@@ -257,30 +231,59 @@ internal class ViperSingleKeyCombo : CustomCombo
         return t is VPR.FirstLegacy or VPR.SecondLegacy or VPR.ThirdLegacy or VPR.FourthLegacy;
     }
 
-    private static bool IsFinisher(uint lastComboMove) => lastComboMove is
-        VPR.FlankstingStrike or VPR.HindstingStrike or VPR.FlanksbaneFang or VPR.HindsbaneFang;
-
-    /// <summary>按固定循环选起手；无连招状态时回初始（钢牙）。</summary>
+    /// <summary>
+    /// 选钢牙/夺牙。lastComboMove 只判断现在在决定第几段；
+    /// 每段返回值只由对应 buff 决定，不拿上次技能当结果。
+    /// </summary>
     private static uint SelectStarter(byte level, float comboTime, uint lastComboMove)
     {
         if (level < VPR.Levels.ReavingFangs)
             return VPR.SteelFangs;
 
-        // 完全无连招状态 → 回初始
-        if (comboTime <= 0 && lastComboMove == 0)
-        {
-            cycleIndex = 0;
-            cycleAdvancePending = false;
+        // 连招已断 → 第一段
+        if (comboTime <= 0)
+            return SelectFirstHit();
+
+        // 刚打完一段 → 用下一段的 buff 规则
+        if (lastComboMove is VPR.SteelFangs or VPR.ReavingFangs)
+            return SelectSecondHit();
+
+        if (lastComboMove is VPR.HuntersSting or VPR.SwiftskinsSting)
+            return SelectThirdHit();
+
+        // 三段收尾后 / 其它 → 第一段
+        return SelectFirstHit();
+    }
+
+    /// <summary>第一段：有磨夺→夺牙；有磨钢或都没有→钢牙（二者互斥）。</summary>
+    private static uint SelectFirstHit()
+    {
+        var reaversOn = FindEffect(VPR.Buffs.HonedReavers) is { RemainingTime: > 0 };
+        return reaversOn ? VPR.ReavingFangs : VPR.SteelFangs;
+    }
+
+    /// <summary>
+    /// 第二段：猎人本能 / 迅鳞剩余时间，缺的算 0。
+    /// 都没有→钢牙；猎人本能更短→钢牙；否则（迅鳞更短或相等）→夺牙。
+    /// </summary>
+    private static uint SelectSecondHit()
+    {
+        var instinctTime = FindEffect(VPR.Buffs.HuntersInstinct)?.RemainingTime ?? 0f;
+        var swiftTime = FindEffect(VPR.Buffs.Swiftscaled)?.RemainingTime ?? 0f;
+
+        if (instinctTime <= 0f && swiftTime <= 0f)
             return VPR.SteelFangs;
-        }
 
-        if (cycleAdvancePending)
-        {
-            cycleAdvancePending = false;
-            cycleIndex = (cycleIndex + 1) % StarterCycle.Length;
-        }
+        return instinctTime < swiftTime ? VPR.SteelFangs : VPR.ReavingFangs;
+    }
 
-        return StarterCycle[cycleIndex];
+    /// <summary>第三段：刺毒（侧刺/后刺）→钢牙；破毒（侧破/后破）→夺牙。</summary>
+    private static uint SelectThirdHit()
+    {
+        if (HasEffect(VPR.Buffs.FlanksbaneVenom) || HasEffect(VPR.Buffs.HindsbaneVenom))
+            return VPR.ReavingFangs;
+
+        return VPR.SteelFangs;
     }
 }
 
@@ -312,7 +315,7 @@ internal class ViperAoeSingleKeyCombo : CustomCombo
         if (OriginalHook(VPR.SerpentsTail) == VPR.LastLash && CanUseAction(VPR.LastLash))
             return VPR.LastLash;
 
-        // ③ 基础连招：按量谱刀身高亮选起手，后续由游戏自动变换
+        // ③ 基础连招：按 buff 情况选段，钢牙→钢口、夺牙→夺口
         return OriginalHook(SelectStarter(level));
     }
 
@@ -322,22 +325,159 @@ internal class ViperAoeSingleKeyCombo : CustomCombo
         return t is VPR.FirstLegacy or VPR.SecondLegacy or VPR.ThirdLegacy or VPR.FourthLegacy;
     }
 
-    /// <summary>量谱刀身高亮：左亮(磨钢)→钢口，右亮(磨夺)→夺口；都亮/都灭→固定钢口。</summary>
+    /// <summary>
+    /// 选钢口/夺口。按当前 buff 判段（不看上次技能）：
+    /// 有阴森毒→第三段；有猎人本能/迅鳞→第二段；否则→第一段。
+    /// </summary>
     private static uint SelectStarter(byte level)
     {
         if (level < VPR.Levels.ReavingMaw)
             return VPR.SteelMaw;
 
-        var steel = FindEffect(VPR.Buffs.HonedSteel);
-        var reavers = FindEffect(VPR.Buffs.HonedReavers);
-        var steelOn = steel is not null && steel.RemainingTime > 0;
-        var reaversOn = reavers is not null && reavers.RemainingTime > 0;
+        // 第三段：阴森毒只存一个
+        if (HasEffect(VPR.Buffs.GrimhuntersVenom) || HasEffect(VPR.Buffs.GrimskinsVenom))
+            return SelectThirdHit();
 
-        if (steelOn && !reaversOn)
+        // 第二段：猎人本能 / 迅鳞
+        if (HasEffect(VPR.Buffs.HuntersInstinct) || HasEffect(VPR.Buffs.Swiftscaled))
+            return SelectSecondHit();
+
+        // 第一段：磨夺 / 磨钢
+        return SelectFirstHit();
+    }
+
+    /// <summary>第一段：有磨夺→夺口；有磨钢或都没有→钢口（二者互斥）。</summary>
+    private static uint SelectFirstHit()
+    {
+        var reaversOn = FindEffect(VPR.Buffs.HonedReavers) is { RemainingTime: > 0 };
+        return reaversOn ? VPR.ReavingMaw : VPR.SteelMaw;
+    }
+
+    /// <summary>
+    /// 第二段：猎人本能 / 迅鳞剩余时间，缺的算 0。
+    /// 都没有→钢口；本能更短→钢口；否则（迅鳞更短或相等）→夺口。
+    /// </summary>
+    private static uint SelectSecondHit()
+    {
+        var instinctTime = FindEffect(VPR.Buffs.HuntersInstinct)?.RemainingTime ?? 0f;
+        var swiftTime = FindEffect(VPR.Buffs.Swiftscaled)?.RemainingTime ?? 0f;
+
+        if (instinctTime <= 0f && swiftTime <= 0f)
             return VPR.SteelMaw;
-        if (reaversOn && !steelOn)
+
+        return instinctTime < swiftTime ? VPR.SteelMaw : VPR.ReavingMaw;
+    }
+
+    /// <summary>第三段：阴森猎人毒→钢口；阴森皮毒→夺口。</summary>
+    private static uint SelectThirdHit()
+    {
+        if (HasEffect(VPR.Buffs.GrimskinsVenom))
             return VPR.ReavingMaw;
 
         return VPR.SteelMaw;
+    }
+}
+
+// ---------------------------------------------------------------------------
+// 恶缠/恶之渊一键：热键放 恶缠 或 恶之渊
+// 二段按猎人本能/迅鳞剩余时间选盘或巢；续剑按猎人毒/迅皮毒出双牙/双血；
+// 三段打二段没打的那个，三段后续剑同二段。
+// ---------------------------------------------------------------------------
+
+internal class ViperVicewinderCombo : CustomCombo
+{
+    protected internal override CustomComboPreset Preset { get; } = CustomComboPreset.ViperVicewinderCombo;
+
+    /// <summary>二段选中的技能（盘/巢），用于三段取另一个。</summary>
+    private static uint secondHit;
+
+    protected override ComboAction Invoke(uint actionID, uint lastComboMove, float comboTime, byte level)
+    {
+        var isSt = actionID == VPR.Vicewinder;
+        var isAoe = actionID == VPR.VicePit;
+        if (!isSt && !isAoe)
+            return actionID;
+
+        if (level < (isSt ? VPR.Levels.Vicewinder : VPR.Levels.VicePit))
+            return actionID;
+
+        // 续剑（二段/三段后）：猎人毒→双牙，迅皮毒→双血
+        if (lastComboMove is VPR.HuntersCoil or VPR.SwiftskinsCoil
+            or VPR.HuntersDen or VPR.SwiftskinsDen)
+        {
+            if (HasEffect(VPR.Buffs.HuntersVenom))
+                return VPR.Twinfang;
+            if (HasEffect(VPR.Buffs.SwiftskinsVenom))
+                return VPR.Twinblood;
+        }
+
+        // 连招断了 → 回入口
+        if (comboTime <= 0)
+        {
+            secondHit = 0;
+            return actionID;
+        }
+
+        var hunters = isSt ? VPR.HuntersCoil : VPR.HuntersDen;
+        var swiftskins = isSt ? VPR.SwiftskinsCoil : VPR.SwiftskinsDen;
+
+        // 刚打完入口 → 二段
+        if (lastComboMove == actionID)
+        {
+            secondHit = SelectSecondHit(hunters, swiftskins);
+            return secondHit;
+        }
+
+        // 续剑已用 / 毒已消 → 三段打另一个
+        if (secondHit != 0 && lastComboMove == secondHit)
+            return secondHit == hunters ? swiftskins : hunters;
+
+        // 三段已打 → 回入口
+        if (secondHit != 0 && (lastComboMove == hunters || lastComboMove == swiftskins))
+        {
+            secondHit = 0;
+            return actionID;
+        }
+
+        return actionID;
+    }
+
+    /// <summary>二段：猎人本能/迅鳞剩余时间，缺=0；都没有→猎人盘；本能更短→猎人盘；否则→迅皮盘。</summary>
+    private static uint SelectSecondHit(uint hunters, uint swiftskins)
+    {
+        var instinctTime = FindEffect(VPR.Buffs.HuntersInstinct)?.RemainingTime ?? 0f;
+        var swiftTime = FindEffect(VPR.Buffs.Swiftscaled)?.RemainingTime ?? 0f;
+
+        if (instinctTime <= 0f && swiftTime <= 0f)
+            return hunters;
+
+        return instinctTime < swiftTime ? hunters : swiftskins;
+    }
+}
+
+// ---------------------------------------------------------------------------
+// 解缠狂怒一键：热键放 解缠狂怒
+// 准备双牙→解缠双牙；准备双血→解缠双血
+// ---------------------------------------------------------------------------
+
+internal class ViperUncoiledFuryCombo : CustomCombo
+{
+    protected internal override CustomComboPreset Preset { get; } = CustomComboPreset.ViperUncoiledFuryCombo;
+
+    protected override ComboAction Invoke(uint actionID, uint lastComboMove, float comboTime, byte level)
+    {
+        if (actionID != VPR.UncoiledFury)
+            return actionID;
+
+        if (level < VPR.Levels.UncoiledFury)
+            return actionID;
+
+        // 续剑：准备双牙→解缠双牙；准备双血→解缠双血
+        if (HasEffect(VPR.Buffs.PoisedForTwinfang))
+            return VPR.UncoiledTwinfang;
+        if (HasEffect(VPR.Buffs.PoisedForTwinblood))
+            return VPR.UncoiledTwinblood;
+
+        return VPR.UncoiledFury;
     }
 }

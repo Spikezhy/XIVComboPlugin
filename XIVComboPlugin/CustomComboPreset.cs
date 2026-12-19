@@ -477,6 +477,16 @@ public enum CustomComboPreset
     [CustomComboInfo("AOE Single Key Combo", "One-button AOE: same priority as ST; line is Steel/Reaving Maw; Serpent's Tail Last Lash.", VPR.JobID)]
     ViperAoeSingleKeyCombo = 4111,
 
+    [IconsCombo([VPR.Twinfang, VPR.Twinblood, UTL.Blank, VPR.HuntersCoil, VPR.SwiftskinsCoil, UTL.ArrowLeft, VPR.Vicewinder])]
+    [SectionCombo("Single Target")]
+    [CustomComboInfo("Vicewinder Combo", "One-button Vicewinder/VicePit: 2nd hit by Instinct/Swiftscaled remaining; Twinfang/Twinblood follow-up by venom; 3rd hit is the other coil/den.", VPR.JobID)]
+    ViperVicewinderCombo = 4112,
+
+    [IconsCombo([VPR.UncoiledTwinfang, VPR.UncoiledTwinblood, UTL.ArrowLeft, VPR.UncoiledFury])]
+    [SectionCombo("Single Target")]
+    [CustomComboInfo("Uncoiled Fury Combo", "One-button Uncoiled Fury: Poised for Twinfang→Uncoiled Twinfang; Poised for Twinblood→Uncoiled Twinblood.", VPR.JobID)]
+    ViperUncoiledFuryCombo = 4113,
+
     #endregion
     // ====================================================================================
     #region WARRIOR

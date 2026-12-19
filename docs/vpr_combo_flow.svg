@@ -1,0 +1,138 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 920" width="100%">
+<style>
+text { font-family: -apple-system, 'PingFang SC', 'Microsoft YaHei', sans-serif; }
+</style>
+<defs>
+<marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+<path d="M2 1L8 5L2 9" fill="none" stroke="context-stroke" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+</marker>
+</defs>
+
+<text x="360" y="16" text-anchor="middle" font-size="14" font-weight="500" fill="#444441">蝰蛇剑士主键 · 技能流程总览</text>
+
+<!-- ══════════ 单体/范围基础连招 ══════════ -->
+<text x="30" y="42" font-size="12" font-weight="500" fill="#444441">① 基础连招（单体一键 / 范围一键）</text>
+
+<!-- 入口 -->
+<rect x="30" y="52" width="200" height="56" rx="8" fill="#F1EFE8" stroke="#5F5E5A" stroke-width="0.5"/>
+<text x="130" y="72" text-anchor="middle" dominant-baseline="central" font-size="12" font-weight="500" fill="#444441">一键入口</text>
+<text x="130" y="92" text-anchor="middle" dominant-baseline="central" font-size="11" fill="#444441">单体：钢牙 / 夺牙</text>
+<text x="130" y="104" text-anchor="middle" dominant-baseline="central" font-size="11" fill="#444441">范围：钢口 / 夺口</text>
+<line x1="130" y1="108" x2="130" y2="128" stroke="#5F5E5A" stroke-width="1" marker-end="url(#arrow)"/>
+
+<!-- ① 再醒 -->
+<rect x="30" y="128" width="170" height="40" rx="8" fill="#FAEEDA" stroke="#854F0B" stroke-width="0.5"/>
+<text x="115" y="148" text-anchor="middle" dominant-baseline="central" font-size="12" font-weight="500" fill="#633806">① 再醒中？</text>
+<line x1="200" y1="148" x2="280" y2="148" stroke="#854F0B" stroke-width="1" marker-end="url(#arrow)"/>
+<text x="240" y="140" text-anchor="middle" font-size="11" fill="#854F0B">是</text>
+<rect x="280" y="124" width="300" height="48" rx="8" fill="#E1F5EE" stroke="#0F6E56" stroke-width="0.5"/>
+<text x="430" y="142" text-anchor="middle" dominant-baseline="central" font-size="12" font-weight="500" fill="#085041">世代 → 遗产（自动推进）</text>
+<text x="430" y="160" text-anchor="middle" dominant-baseline="central" font-size="11" fill="#085041">一→二→三→四世代，遗产就绪优先</text>
+<line x1="115" y1="168" x2="115" y2="188" stroke="#854F0B" stroke-width="1" marker-end="url(#arrow)"/>
+<text x="127" y="180" font-size="11" fill="#854F0B">否</text>
+
+<!-- ② 蛇尾 -->
+<rect x="30" y="188" width="170" height="40" rx="8" fill="#FAEEDA" stroke="#854F0B" stroke-width="0.5"/>
+<text x="115" y="208" text-anchor="middle" dominant-baseline="central" font-size="12" font-weight="500" fill="#633806">② 蛇尾可追击？</text>
+<line x1="200" y1="208" x2="280" y2="208" stroke="#854F0B" stroke-width="1" marker-end="url(#arrow)"/>
+<text x="240" y="200" text-anchor="middle" font-size="11" fill="#854F0B">是</text>
+<rect x="280" y="184" width="300" height="48" rx="8" fill="#EEEDFE" stroke="#534AB7" stroke-width="0.5"/>
+<text x="430" y="202" text-anchor="middle" dominant-baseline="central" font-size="12" font-weight="500" fill="#3C3489">单体 → 死亡响尾 ｜ 范围 → 最后一击</text>
+<text x="430" y="220" text-anchor="middle" dominant-baseline="central" font-size="11" fill="#3C3489">OriginalHook(SerpentsTail) 判定</text>
+<line x1="115" y1="228" x2="115" y2="252" stroke="#854F0B" stroke-width="1" marker-end="url(#arrow)"/>
+<text x="127" y="242" font-size="11" fill="#854F0B">否</text>
+
+<!-- 分段判定 -->
+<rect x="30" y="252" width="640" height="36" rx="8" fill="#F1EFE8" stroke="#5F5E5A" stroke-width="0.5"/>
+<text x="350" y="270" text-anchor="middle" dominant-baseline="central" font-size="12" font-weight="500" fill="#444441">③ 基础连招分段（按 buff 判定，返回钢牙/夺牙 或 钢口/夺口）</text>
+<line x1="350" y1="288" x2="350" y2="308" stroke="#5F5E5A" stroke-width="1" marker-end="url(#arrow)"/>
+
+<!-- 第一段 -->
+<rect x="30" y="308" width="200" height="64" rx="8" fill="#E6F1FB" stroke="#185FA5" stroke-width="0.5"/>
+<text x="130" y="326" text-anchor="middle" dominant-baseline="central" font-size="12" font-weight="500" fill="#0C447C">第一段（起手）</text>
+<text x="130" y="344" text-anchor="middle" dominant-baseline="central" font-size="11" fill="#0C447C">磨夺存在 → 夺牙/夺口</text>
+<text x="130" y="360" text-anchor="middle" dominant-baseline="central" font-size="11" fill="#0C447C">磨钢或都没有 → 钢牙/钢口</text>
+<line x1="130" y1="372" x2="130" y2="392" stroke="#185FA5" stroke-width="1" marker-end="url(#arrow)"/>
+<text x="142" y="384" font-size="11" fill="#185FA5">→</text>
+
+<!-- 第二段 -->
+<rect x="30" y="392" width="200" height="72" rx="8" fill="#E6F1FB" stroke="#185FA5" stroke-width="0.5"/>
+<text x="130" y="410" text-anchor="middle" dominant-baseline="central" font-size="12" font-weight="500" fill="#0C447C">第二段</text>
+<text x="130" y="428" text-anchor="middle" dominant-baseline="central" font-size="11" fill="#0C447C">猎人本能 / 迅鳞剩余时间</text>
+<text x="130" y="444" text-anchor="middle" dominant-baseline="central" font-size="11" fill="#0C447C">缺=0 比较；都没有→钢牙线</text>
+<text x="130" y="458" text-anchor="middle" dominant-baseline="central" font-size="11" fill="#0C447C">本能更短→钢牙线；否则→夺牙线</text>
+<line x1="130" y1="464" x2="130" y2="484" stroke="#185FA5" stroke-width="1" marker-end="url(#arrow)"/>
+
+<!-- 第三段 -->
+<rect x="30" y="484" width="200" height="72" rx="8" fill="#E6F1FB" stroke="#185FA5" stroke-width="0.5"/>
+<text x="130" y="502" text-anchor="middle" dominant-baseline="central" font-size="12" font-weight="500" fill="#0C447C">第三段</text>
+<text x="130" y="520" text-anchor="middle" dominant-baseline="central" font-size="11" fill="#0C447C">单体：刺毒→钢牙线</text>
+<text x="130" y="536" text-anchor="middle" dominant-baseline="central" font-size="11" fill="#0C447C">　　　破毒→夺牙线</text>
+<text x="130" y="552" text-anchor="middle" dominant-baseline="central" font-size="11" fill="#0C447C">范围：阴森猎人毒→钢口线</text>
+
+<!-- 单体毒说明 -->
+<rect x="260" y="308" width="200" height="64" rx="8" fill="#FAECE7" stroke="#993C1D" stroke-width="0.5"/>
+<text x="360" y="326" text-anchor="middle" dominant-baseline="central" font-size="11" font-weight="500" fill="#712B13">单体毒 buff</text>
+<text x="360" y="344" text-anchor="middle" dominant-baseline="central" font-size="11" fill="#712B13">侧刺毒 / 侧破毒 → 钢牙线</text>
+<text x="360" y="360" text-anchor="middle" dominant-baseline="central" font-size="11" fill="#712B13">后刺毒 / 后破毒 → 夺牙线</text>
+
+<!-- 范围毒说明 -->
+<rect x="260" y="392" width="200" height="64" rx="8" fill="#FAECE7" stroke="#993C1D" stroke-width="0.5"/>
+<text x="360" y="410" text-anchor="middle" dominant-baseline="central" font-size="11" font-weight="500" fill="#712B13">范围毒 buff</text>
+<text x="360" y="428" text-anchor="middle" dominant-baseline="central" font-size="11" fill="#712B13">阴森猎人毒 → 钢口线</text>
+<text x="360" y="444" text-anchor="middle" dominant-baseline="central" font-size="11" fill="#712B13">阴森皮毒 → 夺口线</text>
+
+<!-- 范围段判定说明 -->
+<rect x="260" y="484" width="340" height="72" rx="8" fill="#FAEEDA" stroke="#854F0B" stroke-width="0.5"/>
+<text x="430" y="502" text-anchor="middle" dominant-baseline="central" font-size="11" font-weight="500" fill="#633806">范围一键按 buff 判段（不看上次技能）</text>
+<text x="430" y="520" text-anchor="middle" dominant-baseline="central" font-size="11" fill="#633806">有阴森毒 → 第三段规则</text>
+<text x="430" y="536" text-anchor="middle" dominant-baseline="central" font-size="11" fill="#633806">有本能/迅鳞 → 第二段规则</text>
+<text x="430" y="552" text-anchor="middle" dominant-baseline="central" font-size="11" fill="#633806">否则 → 第一段规则</text>
+
+<!-- ══════════ 恶缠/恶之渊 ══════════ -->
+<text x="30" y="590" font-size="12" font-weight="500" fill="#444441">② 恶缠 / 恶之渊一键</text>
+
+<rect x="30" y="600" width="170" height="44" rx="8" fill="#F1EFE8" stroke="#5F5E5A" stroke-width="0.5"/>
+<text x="115" y="616" text-anchor="middle" dominant-baseline="central" font-size="12" font-weight="500" fill="#444441">入口</text>
+<text x="115" y="634" text-anchor="middle" dominant-baseline="central" font-size="11" fill="#444441">单体：恶缠 ｜ 范围：恶之渊</text>
+<line x1="115" y1="644" x2="115" y2="664" stroke="#5F5E5A" stroke-width="1" marker-end="url(#arrow)"/>
+
+<!-- 二段 -->
+<rect x="30" y="664" width="200" height="56" rx="8" fill="#E6F1FB" stroke="#185FA5" stroke-width="0.5"/>
+<text x="130" y="682" text-anchor="middle" dominant-baseline="central" font-size="12" font-weight="500" fill="#0C447C">二段</text>
+<text x="130" y="700" text-anchor="middle" dominant-baseline="central" font-size="11" fill="#0C447C">本能/迅鳞剩余时间（缺=0）</text>
+<text x="130" y="714" text-anchor="middle" dominant-baseline="central" font-size="11" fill="#0C447C">→ 猎人盘/巢 或 迅皮盘/巢</text>
+<line x1="230" y1="692" x2="280" y2="692" stroke="#185FA5" stroke-width="1" marker-end="url(#arrow)"/>
+
+<!-- 续剑1 -->
+<rect x="280" y="664" width="200" height="56" rx="8" fill="#EEEDFE" stroke="#534AB7" stroke-width="0.5"/>
+<text x="380" y="682" text-anchor="middle" dominant-baseline="central" font-size="12" font-weight="500" fill="#3C3489">续剑</text>
+<text x="380" y="700" text-anchor="middle" dominant-baseline="central" font-size="11" fill="#3C3489">猎人毒 → 双牙</text>
+<text x="380" y="714" text-anchor="middle" dominant-baseline="central" font-size="11" fill="#3C3489">迅皮毒 → 双血</text>
+<line x1="480" y1="692" x2="530" y2="692" stroke="#534AB7" stroke-width="1" marker-end="url(#arrow)"/>
+
+<!-- 三段 -->
+<rect x="530" y="664" width="160" height="56" rx="8" fill="#E6F1FB" stroke="#185FA5" stroke-width="0.5"/>
+<text x="610" y="682" text-anchor="middle" dominant-baseline="central" font-size="12" font-weight="500" fill="#0C447C">三段</text>
+<text x="610" y="700" text-anchor="middle" dominant-baseline="central" font-size="11" fill="#0C447C">打二段没打的</text>
+<text x="610" y="714" text-anchor="middle" dominant-baseline="central" font-size="11" fill="#0C447C">另一个盘/巢</text>
+<line x1="610" y1="720" x2="610" y2="744" stroke="#185FA5" stroke-width="1" marker-end="url(#arrow)"/>
+
+<!-- 续剑2 -->
+<rect x="530" y="744" width="160" height="48" rx="8" fill="#EEEDFE" stroke="#534AB7" stroke-width="0.5"/>
+<text x="610" y="762" text-anchor="middle" dominant-baseline="central" font-size="12" font-weight="500" fill="#3C3489">三段后续剑</text>
+<text x="610" y="780" text-anchor="middle" dominant-baseline="central" font-size="11" fill="#3C3489">同二段续剑规则</text>
+
+<!-- ══════════ 解缠狂怒 ══════════ -->
+<text x="30" y="830" font-size="12" font-weight="500" fill="#444441">③ 解缠狂怒一键</text>
+
+<rect x="30" y="840" width="160" height="44" rx="8" fill="#F1EFE8" stroke="#5F5E5A" stroke-width="0.5"/>
+<text x="110" y="856" text-anchor="middle" dominant-baseline="central" font-size="12" font-weight="500" fill="#444441">入口</text>
+<text x="110" y="874" text-anchor="middle" dominant-baseline="central" font-size="11" fill="#444441">解缠狂怒</text>
+<line x1="190" y1="862" x2="240" y2="862" stroke="#5F5E5A" stroke-width="1" marker-end="url(#arrow)"/>
+
+<rect x="240" y="834" width="420" height="56" rx="8" fill="#EEEDFE" stroke="#534AB7" stroke-width="0.5"/>
+<text x="450" y="852" text-anchor="middle" dominant-baseline="central" font-size="12" font-weight="500" fill="#3C3489">续剑</text>
+<text x="450" y="870" text-anchor="middle" dominant-baseline="central" font-size="11" fill="#3C3489">准备双牙 → 解缠双牙 ｜ 准备双血 → 解缠双血</text>
+<text x="450" y="886" text-anchor="middle" dominant-baseline="central" font-size="11" fill="#3C3489">都没有 → 显示解缠狂怒本体</text>
+</svg>
